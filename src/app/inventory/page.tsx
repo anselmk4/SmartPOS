@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, generateUUID, DEFAULT_STORE_ID, enqueueSync, processStockTransfer } from "@/lib/db/dexie-db";
 import { useSync } from "@/lib/sync/sync-context";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { PinLockScreen } from "@/components/auth/pin-lock-screen";
 import { UpgradePromptModal } from "@/components/plans/upgrade-prompt-modal";
 import ExportReportModal from "@/components/reports/export-report-modal";
@@ -43,6 +44,7 @@ import { CategoryManagerModal } from "@/components/inventory/category-manager-mo
 export default function InventoryPage() {
   const { tenant, store: authStore, stores, user, isAuthenticated, isLoading, isOwner, isManager, plan, canAccess } = useAuth();
   const { formatMoney, currency } = useSync();
+  const { t, isEn } = useLanguage();
 
   const currentStoreId = authStore?.id || DEFAULT_STORE_ID;
   const currentTenantId = tenant?.id;
@@ -157,14 +159,14 @@ export default function InventoryPage() {
       <div className="flex-1 flex items-center justify-center bg-slate-100">
         <div className="text-center text-slate-400">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Chargement du stock...</p>
+          <p className="text-xs">{t("Chargement du stock...", "Loading inventory...")}</p>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Gestion de Stock Verrouillée" />;
+    return <PinLockScreen title={t("Gestion de Stock Verrouillée", "Inventory Management Locked")} />;
   }
 
   if (!isOwner && !isManager) {
@@ -174,9 +176,9 @@ export default function InventoryPage() {
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
             <Package className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Accès Réservé au Gérant</h3>
+          <h3 className="text-base font-bold text-slate-900">{t("Accès Réservé au Gérant", "Manager Access Only")}</h3>
           <p className="text-xs text-slate-500">
-            La gestion des articles, des stocks et des coûts est réservée au Gérant ou Manager.
+            {t("La gestion des articles, des stocks et des coûts est réservée au Gérant ou Manager.", "Managing products, stock, and costs is reserved for the Owner or Manager.")}
           </p>
         </div>
       </div>
@@ -278,7 +280,11 @@ export default function InventoryPage() {
           action: "UPDATE",
           payload: JSON.stringify(updated),
         });
-        showInventoryToast(`Article "${formName.trim()}" mis à jour avec succès !`);
+        showInventoryToast(
+          isEn
+            ? `Product "${formName.trim()}" updated successfully!`
+            : `Article "${formName.trim()}" mis à jour avec succès !`
+        );
       } else {
         const newId = generateUUID();
         const newProduct: Product = {
@@ -306,13 +312,20 @@ export default function InventoryPage() {
           action: "CREATE",
           payload: JSON.stringify(newProduct),
         });
-        showInventoryToast(`✅ Article "${formName.trim()}" ajouté au stock ! (Quantité : ${formStockQty})`);
+        showInventoryToast(
+          isEn
+            ? `✅ Product "${formName.trim()}" added to stock! (Quantity: ${formStockQty})`
+            : `✅ Article "${formName.trim()}" ajouté au stock ! (Quantité : ${formStockQty})`
+        );
       }
 
       setIsAddProductModalOpen(false);
     } catch (err: any) {
       console.error("[Save Product Error]:", err);
-      showInventoryToast("Erreur lors de l'enregistrement : " + (err.message || "Erreur inconnue"), "error");
+      showInventoryToast(
+        t("Erreur lors de l'enregistrement : ", "Error saving product: ") + (err.message || t("Erreur inconnue", "Unknown error")),
+        "error"
+      );
     } finally {
       setIsSubmittingProduct(false);
     }
@@ -320,13 +333,15 @@ export default function InventoryPage() {
 
   const handleDeleteProduct = async (product: Product) => {
     if (!isOwner) {
-      alert("Seul le propriétaire de la boutique est autorisé à supprimer un article du stock.");
+      alert(t("Seul le propriétaire de la boutique est autorisé à supprimer un article du stock.", "Only the store owner is authorized to delete a product from stock."));
       return;
     }
 
     if (
       !confirm(
-        `⚠️ SUPPRESSION D'ARTICLE\n\nVoulez-vous vraiment supprimer définitivement "${product.name}" du stock ?\n\nCette action est irréversible.`
+        isEn
+          ? `⚠️ DELETE PRODUCT\n\nAre you sure you want to permanently delete "${product.name}" from stock?\n\nThis action is irreversible.`
+          : `⚠️ SUPPRESSION D'ARTICLE\n\nVoulez-vous vraiment supprimer définitivement "${product.name}" du stock ?\n\nCette action est irréversible.`
       )
     ) {
       return;
@@ -347,7 +362,7 @@ export default function InventoryPage() {
       }
     } catch (err: any) {
       console.error("[Delete Product Error]:", err);
-      alert("Erreur lors de la suppression de l'article : " + (err.message || "Erreur inconnue"));
+      alert(t("Erreur lors de la suppression de l'article : ", "Error deleting product: ") + (err.message || t("Erreur inconnue", "Unknown error")));
     }
   };
 
@@ -393,7 +408,7 @@ export default function InventoryPage() {
     }
     const otherStores = stores.filter((s) => s.id !== currentStoreId);
     if (otherStores.length === 0) {
-      alert("Vous n'avez pas encore d'autre magasin. Créez un second point de vente dans l'espace Gérant.");
+      alert(t("Vous n'avez pas encore d'autre magasin. Créez un second point de vente dans l'espace Gérant.", "You don't have another store yet. Create a second point of sale in the Manager area."));
       return;
     }
     setTransferTargetStoreId(otherStores[0].id);
@@ -411,7 +426,11 @@ export default function InventoryPage() {
     if (!prod) return;
 
     if (transferQuantity > prod.stockQuantity) {
-      alert(`Quantité insuffisante ! Stock disponible : ${prod.stockQuantity}`);
+      alert(
+        isEn
+          ? `Insufficient quantity! Available stock: ${prod.stockQuantity}`
+          : `Quantité insuffisante ! Stock disponible : ${prod.stockQuantity}`
+      );
       return;
     }
 
@@ -428,10 +447,14 @@ export default function InventoryPage() {
         userName: user?.name,
       });
 
-      alert(`Transfert de ${transferQuantity}x "${prod.name}" effectué avec succès !`);
+      alert(
+        isEn
+          ? `Transfer of ${transferQuantity}x "${prod.name}" completed successfully!`
+          : `Transfert de ${transferQuantity}x "${prod.name}" effectué avec succès !`
+      );
       setIsTransferModalOpen(false);
     } catch (err: any) {
-      alert("Erreur transfert : " + err.message);
+      alert(t("Erreur transfert : ", "Transfer error: ") + err.message);
     } finally {
       setIsSubmittingTransfer(false);
     }
@@ -460,10 +483,10 @@ export default function InventoryPage() {
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Articles Référencés
+              {t("Articles Référencés", "Listed Products")}
             </span>
             <div className="text-2xl font-black text-slate-900 mt-1">
-              {products.length} <span className="text-sm font-normal text-slate-500">produits</span>
+              {products.length} <span className="text-sm font-normal text-slate-500">{t("produits", "products")}</span>
             </div>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -474,7 +497,7 @@ export default function InventoryPage() {
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Valeur du Stock (Achat)
+              {t("Valeur du Stock (Achat)", "Stock Value (Cost)")}
             </span>
             <div className="text-2xl font-black text-blue-600 mt-1">
               {formatMoney(totalStockValue)}
@@ -497,10 +520,10 @@ export default function InventoryPage() {
         >
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider opacity-90">
-              Alertes Stock Faible
+              {t("Alertes Stock Faible", "Low Stock Alerts")}
             </span>
             <div className="text-2xl font-black mt-1">
-              {lowStockProducts.length} <span className="text-sm font-normal">en alerte</span>
+              {lowStockProducts.length} <span className="text-sm font-normal">{t("en alerte", "on alert")}</span>
             </div>
           </div>
           <div
@@ -519,7 +542,7 @@ export default function InventoryPage() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Rechercher par nom de produit ou code-barre..."
+            placeholder={t("Rechercher par nom de produit ou code-barre...", "Search by product name or barcode...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
@@ -534,7 +557,7 @@ export default function InventoryPage() {
           >
             {categories.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {c === "Tous" ? t("Tous", "All") : c}
               </option>
             ))}
           </select>
@@ -544,30 +567,30 @@ export default function InventoryPage() {
             type="button"
             onClick={() => setIsCategoryModalOpen(true)}
             className="py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs flex items-center gap-1.5 border border-purple-200 whitespace-nowrap touch-press shadow-xs"
-            title="Créer, modifier et organiser librement vos catégories de produits"
+            title={t("Créer, modifier et organiser librement vos catégories de produits", "Create, edit, and freely organize your product categories")}
           >
             <Tag className="w-3.5 h-3.5 text-purple-600" />
-            <span>Gérer Catégories</span>
+            <span>{t("Gérer Catégories", "Manage Categories")}</span>
           </button>
 
           {/* Transfer stock button */}
           <button
             onClick={handleOpenTransfer}
             className="py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center gap-1.5 border border-indigo-200 whitespace-nowrap touch-press"
-            title="Transférer du stock vers un autre magasin"
+            title={t("Transférer du stock vers un autre magasin", "Transfer stock to another store")}
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
-            <span>Transfert Inter-Magasin</span>
+            <span>{t("Transfert Inter-Magasin", "Inter-Store Transfer")}</span>
           </button>
 
           {/* QR Code & Public Menu Button */}
           <button
             onClick={() => setIsQRModalOpen(true)}
             className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs flex items-center gap-1.5 border border-amber-200 whitespace-nowrap touch-press"
-            title="Générer l'affiche QR Code et le lien public des tarifs"
+            title={t("Générer l'affiche QR Code et le lien public des tarifs", "Generate QR Code poster and public price list link")}
           >
             <QrCode className="w-3.5 h-3.5 text-amber-700" />
-            <span>Menu & Tarifs QR</span>
+            <span>{t("Menu & Tarifs QR", "QR Menu & Prices")}</span>
           </button>
 
           {/* Export Excel button */}
@@ -577,7 +600,7 @@ export default function InventoryPage() {
               className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 border border-slate-200 whitespace-nowrap touch-press"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
+              <span>{t("Export CSV", "Export CSV")}</span>
             </button>
           )}
 
@@ -585,10 +608,10 @@ export default function InventoryPage() {
           <button
             onClick={handleOpenBulk}
             className="py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center gap-1.5 border border-indigo-200 whitespace-nowrap touch-press shadow-sm"
-            title="Créer rapidement plusieurs articles sur une grille tabulaire (Disponible dès le Forfait Basic à 15 000 FC)"
+            title={t("Créer rapidement plusieurs articles sur une grille tabulaire (Disponible dès le Forfait Basic à 15 000 FC)", "Quickly create multiple products in a table grid (Available from Basic Plan)")}
           >
             <Layers className="w-4 h-4 text-indigo-600" />
-            <span>⚡ Saisie Multiple</span>
+            <span>⚡ {t("Saisie Multiple", "Bulk Entry")}</span>
           </button>
 
           <button
@@ -596,7 +619,7 @@ export default function InventoryPage() {
             className="py-2 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-blue-600/20 whitespace-nowrap touch-press"
           >
             <Plus className="w-4 h-4" />
-            <span>Nouveau Produit</span>
+            <span>{t("Nouveau Produit", "New Product")}</span>
           </button>
         </div>
       </div>
@@ -606,9 +629,9 @@ export default function InventoryPage() {
         {filteredProducts.length === 0 ? (
           <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center text-slate-400">
             <Package className="w-12 h-12 stroke-1 text-slate-300 mx-auto mb-2" />
-            <p className="text-base font-bold text-slate-700">Votre stock est actuellement vide</p>
+            <p className="text-base font-bold text-slate-700">{t("Votre stock est actuellement vide", "Your inventory is currently empty")}</p>
             <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-              Ajoutez vos propres articles un par un avec photos ou saisissez rapidement l'ensemble de votre catalogue en masse.
+              {t("Ajoutez vos propres articles un par un avec photos ou saisissez rapidement l'ensemble de votre catalogue en masse.", "Add your own products one by one with photos or quickly enter your entire catalog in bulk.")}
             </p>
             <div className="flex items-center justify-center gap-2.5 mt-4 flex-wrap">
               <button
@@ -616,14 +639,14 @@ export default function InventoryPage() {
                 className="py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs inline-flex items-center gap-1.5 border border-indigo-200 shadow-sm touch-press"
               >
                 <Layers className="w-4 h-4 text-indigo-600" />
-                <span>⚡ Saisie Rapide en Masse</span>
+                <span>⚡ {t("Saisie Rapide en Masse", "Quick Bulk Entry")}</span>
               </button>
               <button
                 onClick={handleOpenAdd}
                 className="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-md shadow-blue-600/20 touch-press"
               >
                 <PackagePlus className="w-4 h-4" />
-                <span>Ajouter un Article (Photo)</span>
+                <span>{t("Ajouter un Article (Photo)", "Add Product (Photo)")}</span>
               </button>
             </div>
           </div>
@@ -655,7 +678,7 @@ export default function InventoryPage() {
                               : "bg-blue-50 text-blue-700 border border-blue-200"
                           }`}
                         >
-                          {isOutOfStock ? "Rupture" : `Stock : ${p.stockQuantity}`}
+                          {isOutOfStock ? t("Rupture", "Out of stock") : `${t("Stock :", "Stock:")} ${p.stockQuantity}`}
                         </span>
                       </div>
 
@@ -687,19 +710,19 @@ export default function InventoryPage() {
 
                       <div className="bg-slate-50 rounded-2xl p-2.5 grid grid-cols-3 gap-1 text-center my-2 border border-slate-100">
                         <div>
-                          <div className="text-[10px] text-slate-400 uppercase">Achat</div>
+                          <div className="text-[10px] text-slate-400 uppercase">{t("Achat", "Cost")}</div>
                           <div className="font-bold text-xs text-slate-700">
                             {formatMoney(p.costPrice || 0)}
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-slate-400 uppercase">Vente</div>
+                          <div className="text-[10px] text-slate-400 uppercase">{t("Vente", "Price")}</div>
                           <div className="font-black text-xs text-blue-700">
                             {formatMoney(p.unitPrice)}
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-slate-400 uppercase">Marge</div>
+                          <div className="text-[10px] text-slate-400 uppercase">{t("Marge", "Margin")}</div>
                           <div className="font-bold text-xs text-indigo-600">
                             +{formatMoney(margin)}
                           </div>
@@ -718,13 +741,13 @@ export default function InventoryPage() {
                         className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors touch-press"
                       >
                         <ArrowUpDown className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Réapprovisionner</span>
+                        <span>{t("Réapprovisionner", "Restock")}</span>
                       </button>
 
                       <button
                         onClick={() => handleOpenEdit(p)}
                         className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
-                        title="Modifier l'article"
+                        title={t("Modifier l'article", "Edit product")}
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
@@ -733,7 +756,7 @@ export default function InventoryPage() {
                         <button
                           onClick={() => handleDeleteProduct(p)}
                           className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 transition-colors border border-rose-100"
-                          title="Supprimer l'article (Réservé au propriétaire)"
+                          title={t("Supprimer l'article (Réservé au propriétaire)", "Delete product (Owner only)")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -774,8 +797,8 @@ export default function InventoryPage() {
                   <ArrowRightLeft className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base">Transfert Inter-Magasins</h3>
-                  <p className="text-xs text-slate-500">Déplacement de marchandise entre boutiques</p>
+                  <h3 className="font-bold text-slate-900 text-base">{t("Transfert Inter-Magasins", "Inter-Store Transfer")}</h3>
+                  <p className="text-xs text-slate-500">{t("Déplacement de marchandise entre boutiques", "Move merchandise between stores")}</p>
                 </div>
               </div>
               <button
@@ -790,19 +813,19 @@ export default function InventoryPage() {
             <div className="space-y-3.5 mb-5">
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Magasin d'Origine (Source)
+                  {t("Magasin d'Origine (Source)", "Source Store")}
                 </label>
                 <input
                   type="text"
                   disabled
-                  value={authStore?.name || "Boutique Principale"}
+                  value={authStore?.name || t("Boutique Principale", "Main Store")}
                   className="w-full p-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 cursor-not-allowed"
                 />
               </div>
 
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Magasin Destinataire (Cible) *
+                  {t("Magasin Destinataire (Cible) *", "Destination Store (Target) *")}
                 </label>
                 <select
                   value={transferTargetStoreId}
@@ -821,7 +844,7 @@ export default function InventoryPage() {
 
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Article à Transférer *
+                  {t("Article à Transférer *", "Product to Transfer *")}
                 </label>
                 <select
                   value={transferProductId}
@@ -830,7 +853,7 @@ export default function InventoryPage() {
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} (Stock actuel : {p.stockQuantity})
+                      {p.name} ({t("Stock actuel :", "Current stock:")} {p.stockQuantity})
                     </option>
                   ))}
                 </select>
@@ -838,7 +861,7 @@ export default function InventoryPage() {
 
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Quantité à déplacer *
+                  {t("Quantité à déplacer *", "Quantity to move *")}
                 </label>
                 <input
                   type="number"
@@ -852,11 +875,11 @@ export default function InventoryPage() {
 
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Motif / Numéro de Bon de Transfert (optionnel)
+                  {t("Motif / Numéro de Bon de Transfert (optionnel)", "Reason / Transfer Slip Number (optional)")}
                 </label>
                 <input
                   type="text"
-                  placeholder="ex: Réapprovisionnement dépôt 2"
+                  placeholder={t("ex: Réapprovisionnement dépôt 2", "e.g., Restocking warehouse 2")}
                   value={transferNotes}
                   onChange={(e) => setTransferNotes(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 rounded-xl text-xs border border-slate-200 focus:bg-white focus:ring-2 focus:ring-indigo-500"
@@ -870,14 +893,14 @@ export default function InventoryPage() {
                 onClick={() => setIsTransferModalOpen(false)}
                 className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
-                Annuler
+                {t("Annuler", "Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={isSubmittingTransfer}
                 className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/20"
               >
-                {isSubmittingTransfer ? "Transfert en cours..." : "Valider le Transfert"}
+                {isSubmittingTransfer ? t("Transfert en cours...", "Transferring...") : t("Valider le Transfert", "Confirm Transfer")}
               </button>
             </div>
           </form>
@@ -894,10 +917,10 @@ export default function InventoryPage() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <div>
                 <h3 className="font-bold text-slate-900 text-base">
-                  {selectedProductForEdit ? "Modifier le Produit" : "Ajouter un Nouveau Produit"}
+                  {selectedProductForEdit ? t("Modifier le Produit", "Edit Product") : t("Ajouter un Nouveau Produit", "Add New Product")}
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  {selectedProductForEdit ? "Mettre à jour les informations et la photo" : "Formulaire unitaire détaillé avec photo"}
+                  {selectedProductForEdit ? t("Mettre à jour les informations et la photo", "Update product details and photo") : t("Formulaire unitaire détaillé avec photo", "Detailed single-product form with photo")}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -909,10 +932,10 @@ export default function InventoryPage() {
                       handleOpenBulk();
                     }}
                     className="px-2.5 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1 transition-colors touch-press border border-indigo-200"
-                    title="Basculer vers la saisie rapide en masse (Dès le forfait Basic 15 000 FC)"
+                    title={t("Basculer vers la saisie rapide en masse (Dès le forfait Basic 15 000 FC)", "Switch to quick bulk entry (From Basic plan)")}
                   >
                     <Layers className="w-3.5 h-3.5" />
-                    <span>Saisie en Masse ⚡</span>
+                    <span>{t("Saisie en Masse ⚡", "Bulk Entry ⚡")}</span>
                   </button>
                 )}
                 <button
@@ -929,7 +952,7 @@ export default function InventoryPage() {
               {/* Product Photo Upload Section */}
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1.5">
-                  Photo de l'article (pour affichage tactile caisse)
+                  {t("Photo de l'article (pour affichage tactile caisse)", "Product photo (for POS touch display)")}
                 </label>
                 <div className="flex items-center gap-3">
                   <div className="relative group">
@@ -937,14 +960,14 @@ export default function InventoryPage() {
                       <div className="relative">
                         <img
                           src={formImageUrl}
-                          alt="Aperçu"
+                          alt={t("Aperçu", "Preview")}
                           className="w-20 h-20 rounded-2xl object-cover border-2 border-blue-500 shadow-md"
                         />
                         <button
                           type="button"
                           onClick={() => setFormImageUrl("")}
                           className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] shadow"
-                          title="Supprimer l'image"
+                          title={t("Supprimer l'image", "Remove image")}
                         >
                           ✕
                         </button>
@@ -952,7 +975,7 @@ export default function InventoryPage() {
                     ) : (
                       <div className="w-20 h-20 rounded-2xl bg-slate-100 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400">
                         <ImageIcon className="w-6 h-6 stroke-1 mb-0.5" />
-                        <span className="text-[9px]">Sans photo</span>
+                        <span className="text-[9px]">{t("Sans photo", "No photo")}</span>
                       </div>
                     )}
                   </div>
@@ -960,7 +983,7 @@ export default function InventoryPage() {
                   <div className="flex-1 space-y-1.5">
                     <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold border border-blue-200 transition-colors">
                       <Camera className="w-3.5 h-3.5" />
-                      <span>Choisir une photo</span>
+                      <span>{t("Choisir une photo", "Choose a photo")}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -970,7 +993,7 @@ export default function InventoryPage() {
                     </label>
                     <input
                       type="url"
-                      placeholder="Ou coller une URL d'image web..."
+                      placeholder={t("Ou coller une URL d'image web...", "Or paste a web image URL...")}
                       value={formImageUrl.startsWith("data:") ? "" : formImageUrl}
                       onChange={(e) => setFormImageUrl(e.target.value)}
                       className="w-full p-2 bg-slate-50 rounded-xl text-[11px] border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -981,12 +1004,12 @@ export default function InventoryPage() {
 
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Nom du produit *
+                  {t("Nom du produit *", "Product name *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="ex: Sac de Riz 25kg"
+                  placeholder={t("ex: Sac de Riz 25kg", "e.g., 25kg Rice Bag")}
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -997,21 +1020,21 @@ export default function InventoryPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-semibold text-slate-600">
-                      Catégorie *
+                      {t("Catégorie *", "Category *")}
                     </label>
                     <button
                       type="button"
                       onClick={() => setIsCategoryModalOpen(true)}
                       className="text-[10px] text-blue-600 hover:text-blue-800 font-bold underline"
                     >
-                      Organiser
+                      {t("Organiser", "Organize")}
                     </button>
                   </div>
                   <input
                     type="text"
                     list="product-form-categories-list"
                     required
-                    placeholder="ex: Bières, Grillades..."
+                    placeholder={t("ex: Bières, Grillades...", "e.g., Drinks, Grills...")}
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium"
@@ -1043,11 +1066,11 @@ export default function InventoryPage() {
 
                 <div>
                   <label className="text-xs font-semibold text-slate-600 block mb-1">
-                    Code-barres (optionnel)
+                    {t("Code-barres (optionnel)", "Barcode (optional)")}
                   </label>
                   <input
                     type="text"
-                    placeholder="ex: 6001001"
+                    placeholder={t("ex: 6001001", "e.g., 6001001")}
                     value={formBarcode}
                     onChange={(e) => setFormBarcode(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -1058,7 +1081,7 @@ export default function InventoryPage() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs font-semibold text-slate-600 block mb-1">
-                    Prix de Vente ({currency}) *
+                    {t("Prix de Vente", "Selling Price")} ({currency}) *
                   </label>
                   <input
                     type="number"
@@ -1073,7 +1096,7 @@ export default function InventoryPage() {
 
                 <div>
                   <label className="text-xs font-semibold text-slate-600 block mb-1">
-                    Prix d'Achat / Revient ({currency})
+                    {t("Prix d'Achat / Revient", "Cost Price")} ({currency})
                   </label>
                   <input
                     type="number"
@@ -1087,7 +1110,7 @@ export default function InventoryPage() {
               </div>
 
               <div className="p-2.5 bg-blue-50 rounded-xl border border-blue-200 flex items-center justify-between text-xs font-semibold text-blue-800">
-                <span>Marge unitaire brute :</span>
+                <span>{t("Marge unitaire brute :", "Unit gross margin:")}</span>
                 <span>
                   +{formatMoney(calculatedMargin)} ({calculatedMarginPercent}%)
                 </span>
@@ -1096,7 +1119,7 @@ export default function InventoryPage() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs font-semibold text-slate-600 block mb-1">
-                    Stock Initial
+                    {t("Stock Initial", "Initial Stock")}
                   </label>
                   <input
                     type="number"
@@ -1109,7 +1132,7 @@ export default function InventoryPage() {
 
                 <div>
                   <label className="text-xs font-semibold text-slate-600 block mb-1">
-                    Seuil d'alerte
+                    {t("Seuil d'alerte", "Alert threshold")}
                   </label>
                   <input
                     type="number"
@@ -1128,10 +1151,10 @@ export default function InventoryPage() {
                   type="button"
                   onClick={() => handleDeleteProduct(selectedProductForEdit)}
                   className="py-2.5 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold flex items-center gap-1.5 border border-rose-200 transition-colors"
-                  title="Supprimer définitivement cet article"
+                  title={t("Supprimer définitivement cet article", "Permanently delete this product")}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Supprimer</span>
+                  <span>{t("Supprimer", "Delete")}</span>
                 </button>
               ) : null}
 
@@ -1141,7 +1164,7 @@ export default function InventoryPage() {
                   onClick={() => setIsAddProductModalOpen(false)}
                   className="py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -1151,10 +1174,10 @@ export default function InventoryPage() {
                   {isSubmittingProduct ? (
                     <>
                       <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Enregistrement...</span>
+                      <span>{t("Enregistrement...", "Saving...")}</span>
                     </>
                   ) : (
-                    <span>{selectedProductForEdit ? "Enregistrer" : "Créer l'article"}</span>
+                    <span>{selectedProductForEdit ? t("Enregistrer", "Save") : t("Créer l'article", "Create Product")}</span>
                   )}
                 </button>
               </div>
@@ -1172,7 +1195,7 @@ export default function InventoryPage() {
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Réapprovisionner le Stock</h3>
+                <h3 className="font-bold text-slate-900 text-base">{t("Réapprovisionner le Stock", "Restock Inventory")}</h3>
                 <p className="text-xs text-slate-500">{selectedProductForStockAdjust.name}</p>
               </div>
               <button
@@ -1185,9 +1208,9 @@ export default function InventoryPage() {
             </div>
 
             <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 mb-4 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600">Stock actuel en magasin :</span>
+              <span className="text-xs font-semibold text-slate-600">{t("Stock actuel en magasin :", "Current store stock:")}</span>
               <span className="text-base font-black text-slate-900">
-                {selectedProductForStockAdjust.stockQuantity} unités
+                {selectedProductForStockAdjust.stockQuantity} {t("unités", "units")}
               </span>
             </div>
 
@@ -1201,7 +1224,7 @@ export default function InventoryPage() {
                     : "bg-slate-50 text-slate-600 border-slate-200"
                 }`}
               >
-                + Ajouter des unités
+                {t("+ Ajouter des unités", "+ Add units")}
               </button>
               <button
                 type="button"
@@ -1212,13 +1235,13 @@ export default function InventoryPage() {
                     : "bg-slate-50 text-slate-600 border-slate-200"
                 }`}
               >
-                Définir quantité exacte
+                {t("Définir quantité exacte", "Set exact quantity")}
               </button>
             </div>
 
             <div className="mb-4">
               <label className="text-xs font-semibold text-slate-600 block mb-1">
-                {adjustType === "ADD" ? "Quantité à ajouter (+)" : "Nouvelle quantité en stock"}
+                {adjustType === "ADD" ? t("Quantité à ajouter (+)", "Quantity to add (+)") : t("Nouvelle quantité en stock", "New stock quantity")}
               </label>
               <input
                 type="number"
@@ -1235,7 +1258,7 @@ export default function InventoryPage() {
               className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 touch-press"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Valider le réapprovisionnement</span>
+              <span>{t("Valider le réapprovisionnement", "Confirm Restock")}</span>
             </button>
           </form>
         </div>
@@ -1245,14 +1268,14 @@ export default function InventoryPage() {
       <UpgradePromptModal
         isOpen={isUpgradeModalOpen}
         onClose={() => setIsUpgradeModalOpen(false)}
-        title="Transferts de Stock Inter-Boutiques"
-        description="Le transfert de stock entre plusieurs magasins et dépôts est une fonctionnalité exclusive au forfait Business."
+        title={t("Transferts de Stock Inter-Boutiques", "Inter-Store Stock Transfers")}
+        description={t("Le transfert de stock entre plusieurs magasins et dépôts est une fonctionnalité exclusive au forfait Business.", "Stock transfer between multiple stores and warehouses is an exclusive feature of the Business plan.")}
         targetPlan="BUSINESS"
         features={[
-          "Transferts de stock inter-magasins avec traçabilité",
-          "Gestion multi-boutiques et multi-caisses",
-          "Export comptable Excel et PDF",
-          "Support prioritaire WhatsApp",
+          t("Transferts de stock inter-magasins avec traçabilité", "Trackable inter-store stock transfers"),
+          t("Gestion multi-boutiques et multi-caisses", "Multi-store and multi-register management"),
+          t("Export comptable Excel et PDF", "Excel and PDF accounting export"),
+          t("Support prioritaire WhatsApp", "Priority WhatsApp support"),
         ]}
       />
 
@@ -1262,10 +1285,10 @@ export default function InventoryPage() {
           type="button"
           onClick={handleOpenAdd}
           className="h-13 px-4.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-2xl shadow-blue-600/50 flex items-center gap-2 border-2 border-white touch-press animate-in zoom-in"
-          title="Créer un nouveau produit"
+          title={t("Créer un nouveau produit", "Create a new product")}
         >
           <Plus className="w-5 h-5 stroke-[2.5]" />
-          <span>+ Nouvel Article</span>
+          <span>{t("+ Nouvel Article", "+ New Product")}</span>
         </button>
       </div>
 
@@ -1281,7 +1304,7 @@ export default function InventoryPage() {
         onClose={() => setIsQRModalOpen(false)}
         store={{
           id: currentStoreId,
-          name: authStore?.name || "Ma Boutique",
+          name: authStore?.name || t("Ma Boutique", "My Store"),
           businessType: authStore?.businessType,
           logoUrl: authStore?.logoUrl,
           phone: authStore?.phone,
@@ -1295,7 +1318,11 @@ export default function InventoryPage() {
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}
         onSuccess={(count) => {
-          showInventoryToast(`✅ ${count} articles créés avec succès dans votre stock !`);
+          showInventoryToast(
+            isEn
+              ? `✅ ${count} products created successfully in your inventory!`
+              : `✅ ${count} articles créés avec succès dans votre stock !`
+          );
         }}
         onSwitchToSingle={() => {
           setIsBulkModalOpen(false);
@@ -1311,16 +1338,16 @@ export default function InventoryPage() {
       <UpgradePromptModal
         isOpen={isBulkUpgradePromptOpen}
         onClose={() => setIsBulkUpgradePromptOpen(false)}
-        title="Création d'Articles en Masse"
-        description="La saisie tabulaire rapide en masse permettant d'ajouter des dizaines d'articles instantanément est disponible à partir du forfait Commerçant Basic (15 000 FC / mois)."
+        title={t("Création d'Articles en Masse", "Bulk Product Creation")}
+        description={t("La saisie tabulaire rapide en masse permettant d'ajouter des dizaines d'articles instantanément est disponible à partir du forfait Commerçant Basic (15 000 FC / mois).", "Quick tabular bulk entry to add dozens of products instantly is available starting from the Basic Merchant plan (15,000 FC / month).")}
         targetPlan="BASIC"
         features={[
-          "Création et importation d'articles en masse (grille rapide)",
-          "Jusqu'à 1 000 ventes par mois",
-          "Jusqu'à 10 Caisses & Caissiers dédiés (code PIN)",
-          "Carnet de dettes (100 clients) & Relances WhatsApp",
-          "Sauvegarde Cloud automatique continue",
-          "Clôture de caisse quotidienne (Ticket Z)",
+          t("Création et importation d'articles en masse (grille rapide)", "Bulk product creation and import (quick grid)"),
+          t("Jusqu'à 1 000 ventes par mois", "Up to 1,000 sales per month"),
+          t("Jusqu'à 10 Caisses & Caissiers dédiés (code PIN)", "Up to 10 POS Registers & dedicated Cashiers (PIN code)"),
+          t("Carnet de dettes (100 clients) & Relances WhatsApp", "Debt ledger (100 customers) & WhatsApp reminders"),
+          t("Sauvegarde Cloud automatique continue", "Continuous automatic Cloud backup"),
+          t("Clôture de caisse quotidienne (Ticket Z)", "Daily register closing (Z-Report)"),
         ]}
       />
 

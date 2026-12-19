@@ -6,6 +6,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, processLocalSale, DEFAULT_STORE_ID, generateUUID } from "@/lib/db/dexie-db";
 import { useSync } from "@/lib/sync/sync-context";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { PinLockScreen } from "@/components/auth/pin-lock-screen";
 import { UpgradePromptModal } from "@/components/plans/upgrade-prompt-modal";
 import { HoldOrdersModal } from "@/components/pos/hold-orders-modal";
@@ -91,6 +92,7 @@ function POSPageContent() {
     canManageTariffs,
   } = useAuth();
   const { formatMoney, currency, syncNow, isSyncing } = useSync();
+  const { t, isEn } = useLanguage();
 
   const currentStoreId = authStore?.id || DEFAULT_STORE_ID;
 
@@ -397,7 +399,7 @@ function POSPageContent() {
   // Discount management (restricted to Owner, Manager, Cashier)
   const handleApplyDiscount = (type: "PERCENT" | "FIXED", value: number) => {
     if (isWaiter) {
-      alert("Accès refusé : La remise est réservée au gérant ou au caissier.");
+      alert(t("Accès refusé : La remise est réservée au gérant ou au caissier.", "Access denied: Discounts are reserved for the manager or cashier."));
       return;
     }
     setDiscountType(type);
@@ -451,7 +453,7 @@ function POSPageContent() {
       // Trigger instantaneous background sync to cloud Supabase
       syncNow().catch((e) => console.warn("[POS] Instant sync triggered:", e));
     } catch (err: any) {
-      alert("Erreur lors de l'enregistrement de la vente: " + err.message);
+      alert(t("Erreur lors de l'enregistrement de la vente: ", "Error while saving the sale: ") + err.message);
     } finally {
       setIsProcessingSale(false);
     }
@@ -503,10 +505,10 @@ function POSPageContent() {
   };
 
   const handlePrintHoldAddition = async (holdOrder: HeldOrder) => {
-    const storeName = authStore?.name || tenant?.name || "Commerce Kuettu";
+    const storeName = authStore?.name || tenant?.name || t("Commerce Kuettu", "Kuettu Store");
     const storeLogo = authStore?.logoUrl || tenant?.logoUrl;
-    const dateStr = new Date(holdOrder.createdAt).toLocaleDateString("fr-FR");
-    const timeStr = new Date(holdOrder.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const dateStr = new Date(holdOrder.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR");
+    const timeStr = new Date(holdOrder.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", { hour: "2-digit", minute: "2-digit" });
 
     const itemsRows = holdOrder.items
       .map(
@@ -523,28 +525,28 @@ function POSPageContent() {
         ${storeLogo ? `<div style="margin-bottom: 6px;"><img src="${storeLogo}" alt="${storeName}" style="max-height: 50px; max-width: 140px; margin: 0 auto 4px auto; display: block; object-fit: contain;" /></div>` : ""}
         <div class="font-black text-base uppercase" style="font-size: 16px; letter-spacing: 0.5px;">${storeName}</div>
         ${authStore?.address ? `<p class="text-xs" style="margin: 2px 0; color: #333;">${authStore.address}</p>` : ""}
-        ${authStore?.phone ? `<p class="text-xs" style="margin: 2px 0; color: #333;">Tél : ${authStore.phone}</p>` : ""}
+        ${authStore?.phone ? `<p class="text-xs" style="margin: 2px 0; color: #333;">${t("Tél :", "Tel:")} ${authStore.phone}</p>` : ""}
         <div class="divider"></div>
         <div class="badge uppercase" style="font-weight: 800; font-size: 10px; padding: 2px 6px; border: 1px solid #000; display: inline-block; margin-top: 4px;">
-          *** ADDITION / FACTURE PROFORMA ***
+          ${t("*** ADDITION / FACTURE PROFORMA ***", "*** BILL / PROFORMA INVOICE ***")}
         </div>
       </div>
 
       <div class="divider"></div>
       <div style="font-size: 10px; line-height: 1.35;">
-        <div class="flex justify-between font-bold"><span>Table / Emplacement :</span><span>${holdOrder.label}</span></div>
-        <div class="flex justify-between"><span>Date :</span><span>${dateStr} à ${timeStr}</span></div>
-        ${holdOrder.customerName ? `<div class="flex justify-between"><span>Client :</span><b>${holdOrder.customerName}</b></div>` : ""}
-        <div class="flex justify-between"><span>Serveur(se) :</span><span>${holdOrder.serverName || user?.name || "Service"}</span></div>
-        <div class="flex justify-between font-bold" style="color: #b45309; margin-top: 2px;"><span>Statut :</span><span>EN ATTENTE D'ENCAISSEMENT</span></div>
+        <div class="flex justify-between font-bold"><span>${t("Table / Emplacement :", "Table / Location:")}</span><span>${holdOrder.label}</span></div>
+        <div class="flex justify-between"><span>${t("Date :", "Date:")}</span><span>${dateStr} ${t("à", "at")} ${timeStr}</span></div>
+        ${holdOrder.customerName ? `<div class="flex justify-between"><span>${t("Client :", "Customer:")}</span><b>${holdOrder.customerName}</b></div>` : ""}
+        <div class="flex justify-between"><span>${t("Serveur(se) :", "Server:")}</span><span>${holdOrder.serverName || user?.name || t("Service", "Service")}</span></div>
+        <div class="flex justify-between font-bold" style="color: #b45309; margin-top: 2px;"><span>${t("Statut :", "Status:")}</span><span>${t("EN ATTENTE D'ENCAISSEMENT", "AWAITING PAYMENT")}</span></div>
       </div>
 
       <div class="divider"></div>
       <table>
         <thead>
           <tr>
-            <th>Article</th>
-            <th class="text-right">Total</th>
+            <th>${t("Article", "Item")}</th>
+            <th class="text-right">${t("Total", "Total")}</th>
           </tr>
         </thead>
         <tbody>
@@ -554,16 +556,16 @@ function POSPageContent() {
 
       <div class="divider"></div>
       <div style="font-size: 11px;">
-        ${holdOrder.subtotalAmount && holdOrder.discountAmount ? `<div class="flex justify-between"><span>Sous-total Brut :</span><span>${formatMoney(holdOrder.subtotalAmount)}</span></div>` : ""}
-        ${holdOrder.discountAmount && holdOrder.discountAmount > 0 ? `<div class="flex justify-between font-bold"><span>Remise :</span><span>-${formatMoney(holdOrder.discountAmount)}</span></div>` : ""}
+        ${holdOrder.subtotalAmount && holdOrder.discountAmount ? `<div class="flex justify-between"><span>${t("Sous-total Brut :", "Gross Subtotal:")}</span><span>${formatMoney(holdOrder.subtotalAmount)}</span></div>` : ""}
+        ${holdOrder.discountAmount && holdOrder.discountAmount > 0 ? `<div class="flex justify-between font-bold"><span>${t("Remise :", "Discount:")}</span><span>-${formatMoney(holdOrder.discountAmount)}</span></div>` : ""}
         <div class="divider"></div>
-        <div class="flex justify-between font-black text-sm" style="font-size: 14px;"><span>TOTAL NET À PAYER :</span><span>${formatMoney(Math.max(0, holdOrder.subtotalAmount - (holdOrder.discountAmount || 0)))}</span></div>
+        <div class="flex justify-between font-black text-sm" style="font-size: 14px;"><span>${t("TOTAL NET À PAYER :", "NET TOTAL DUE:")}</span><span>${formatMoney(Math.max(0, holdOrder.subtotalAmount - (holdOrder.discountAmount || 0)))}</span></div>
       </div>
 
       <div class="divider"></div>
       <div class="text-center" style="margin-top: 6px; font-size: 9px; color: #666;">
-        <p style="margin: 2px 0;">Veuillez présenter cette addition à la caisse pour le règlement.</p>
-        <p style="font-weight: bold; margin-top: 3px;">Merci pour votre visite !</p>
+        <p style="margin: 2px 0;">${t("Veuillez présenter cette addition à la caisse pour le règlement.", "Please present this bill at the register for payment.")}</p>
+        <p style="font-weight: bold; margin-top: 3px;">${t("Merci pour votre visite !", "Thank you for your visit!")}</p>
       </div>
     `;
 
@@ -634,16 +636,16 @@ function POSPageContent() {
     const storeName = authStore?.name || tenant?.name || "Kuettu Global POS";
     const storeLogo = authStore?.logoUrl || tenant?.logoUrl;
     const address = authStore?.address ? `<p class="text-xs" style="margin: 2px 0; color: #333;">${authStore.address}</p>` : "";
-    const phone = authStore?.phone ? `<p class="text-xs" style="margin: 2px 0; color: #333;">Tél : ${authStore.phone}</p>` : "";
+    const phone = authStore?.phone ? `<p class="text-xs" style="margin: 2px 0; color: #333;">${t("Tél :", "Tel:")} ${authStore.phone}</p>` : "";
     const cust = customers.find((c) => c.id === sale.customerId);
-    const dateStr = new Date(sale.createdAt).toLocaleDateString("fr-FR");
-    const timeStr = new Date(sale.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const dateStr = new Date(sale.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR");
+    const timeStr = new Date(sale.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", { hour: "2-digit", minute: "2-digit" });
 
     const itemsHtml = items
       .map(
         (it) => `
       <tr>
-        <td><b>${it.productName || "Article"}</b><br/><span style="font-size: 9px; color: #444;">${it.quantity} x ${formatMoney(it.unitPrice)}</span></td>
+        <td><b>${it.productName || t("Article", "Item")}</b><br/><span style="font-size: 9px; color: #444;">${it.quantity} x ${formatMoney(it.unitPrice)}</span></td>
         <td class="text-right font-black" style="vertical-align: middle;">${formatMoney(it.quantity * it.unitPrice)}</td>
       </tr>`
       )
@@ -653,7 +655,7 @@ function POSPageContent() {
       sale.paymentSplits && sale.paymentSplits.length > 0
         ? `<div class="divider"></div>
            <div style="font-size: 10px; color: #333;">
-             <b>Détail des règlements :</b>
+             <b>${t("Détail des règlements :", "Payment breakdown:")}</b>
              ${sale.paymentSplits.map((s) => `<div class="flex justify-between"><span>• ${s.method} :</span><span>${formatMoney(s.amount)}</span></div>`).join("")}
            </div>`
         : "";
@@ -670,26 +672,26 @@ function POSPageContent() {
         ${tenant?.email ? `<p style="font-size: 9px; color: #666; margin: 1px 0;">Email : ${tenant.email}</p>` : ""}
         <div class="divider"></div>
         <div class="badge uppercase" style="font-weight: 800; font-size: 10px; padding: 2px 6px; border: 1px solid #000; display: inline-block; margin-top: 4px;">
-          *** TICKET DE CAISSE (ACQUITTÉ) ***
+          ${t("*** TICKET DE CAISSE (ACQUITTÉ) ***", "*** SALES RECEIPT (PAID) ***")}
         </div>
       </div>
 
       <div class="divider"></div>
       <div style="font-size: 10px; line-height: 1.35;">
-        <div class="flex justify-between"><span>Facture N° :</span><b>${sale.receiptNumber}</b></div>
-        <div class="flex justify-between"><span>Date :</span><span>${dateStr} à ${timeStr}</span></div>
-        ${sale.tableOrLabel ? `<div class="flex justify-between font-bold"><span>Table / Emplacement :</span><span>${sale.tableOrLabel}</span></div>` : ""}
-        ${cust ? `<div class="flex justify-between"><span>Client :</span><b>${cust.name} ${cust.phone ? `(${cust.phone})` : ""}</b></div>` : ""}
-        <div class="flex justify-between"><span>Caissier :</span><span>${user?.name || "Caisse"}</span></div>
-        <div class="flex justify-between font-bold" style="color: #047857; margin-top: 2px;"><span>Statut :</span><span>PAYÉ & ENCAISSÉ</span></div>
+        <div class="flex justify-between"><span>${t("Facture N° :", "Receipt #:")}</span><b>${sale.receiptNumber}</b></div>
+        <div class="flex justify-between"><span>${t("Date :", "Date:")}</span><span>${dateStr} ${t("à", "at")} ${timeStr}</span></div>
+        ${sale.tableOrLabel ? `<div class="flex justify-between font-bold"><span>${t("Table / Emplacement :", "Table / Location:")}</span><span>${sale.tableOrLabel}</span></div>` : ""}
+        ${cust ? `<div class="flex justify-between"><span>${t("Client :", "Customer:")}</span><b>${cust.name} ${cust.phone ? `(${cust.phone})` : ""}</b></div>` : ""}
+        <div class="flex justify-between"><span>${t("Caissier :", "Cashier:")}</span><span>${user?.name || t("Caisse", "Register")}</span></div>
+        <div class="flex justify-between font-bold" style="color: #047857; margin-top: 2px;"><span>${t("Statut :", "Status:")}</span><span>${t("PAYÉ & ENCAISSÉ", "PAID & COLLECTED")}</span></div>
       </div>
 
       <div class="divider"></div>
       <table>
         <thead>
           <tr>
-            <th>Article</th>
-            <th class="text-right">Total</th>
+            <th>${t("Article", "Item")}</th>
+            <th class="text-right">${t("Total", "Total")}</th>
           </tr>
         </thead>
         <tbody>
@@ -699,12 +701,12 @@ function POSPageContent() {
 
       <div class="divider"></div>
       <div style="font-size: 11px;">
-        ${sale.subtotalAmount && sale.subtotalAmount !== sale.totalAmount ? `<div class="flex justify-between"><span>Sous-total Brut :</span><span>${formatMoney(sale.subtotalAmount)}</span></div>` : ""}
-        ${sale.discountAmount && sale.discountAmount > 0 ? `<div class="flex justify-between font-bold"><span>Remise déduite :</span><span>-${formatMoney(sale.discountAmount)}</span></div>` : ""}
+        ${sale.subtotalAmount && sale.subtotalAmount !== sale.totalAmount ? `<div class="flex justify-between"><span>${t("Sous-total Brut :", "Gross Subtotal:")}</span><span>${formatMoney(sale.subtotalAmount)}</span></div>` : ""}
+        ${sale.discountAmount && sale.discountAmount > 0 ? `<div class="flex justify-between font-bold"><span>${t("Remise déduite :", "Discount deducted:")}</span><span>-${formatMoney(sale.discountAmount)}</span></div>` : ""}
         <div class="divider"></div>
-        <div class="flex justify-between font-black text-sm" style="font-size: 14px;"><span>TOTAL NET :</span><span>${formatMoney(sale.totalAmount)}</span></div>
-        <div class="flex justify-between font-bold" style="margin-top: 2px;"><span>Montant Payé (${sale.paymentMethod}) :</span><span>${formatMoney(sale.amountPaid)}</span></div>
-        ${sale.debtAmount > 0 ? `<div class="flex justify-between font-bold" style="color: #dc2626; margin-top: 2px;"><span>Reste Dû (Dette) :</span><span>${formatMoney(sale.debtAmount)}</span></div>` : ""}
+        <div class="flex justify-between font-black text-sm" style="font-size: 14px;"><span>${t("TOTAL NET :", "NET TOTAL:")}</span><span>${formatMoney(sale.totalAmount)}</span></div>
+        <div class="flex justify-between font-bold" style="margin-top: 2px;"><span>${t("Montant Payé", "Amount Paid")} (${sale.paymentMethod}) :</span><span>${formatMoney(sale.amountPaid)}</span></div>
+        ${sale.debtAmount > 0 ? `<div class="flex justify-between font-bold" style="color: #dc2626; margin-top: 2px;"><span>${t("Reste Dû (Dette) :", "Balance Due (Debt):")}</span><span>${formatMoney(sale.debtAmount)}</span></div>` : ""}
       </div>
 
       ${splitsHtml}
@@ -712,8 +714,8 @@ function POSPageContent() {
       <div class="divider"></div>
       <div class="text-center" style="margin-top: 6px;">
         <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=https%3A%2F%2Fglobalpos.app" alt="QR Code Kuettu Global POS" style="width: 55px; height: 55px; margin: 0 auto 3px auto; display: block;" />
-        <p style="font-size: 8px; color: #555; margin: 0;">Vérification : https://globalpos.app</p>
-        <p style="font-size: 9px; font-weight: bold; margin-top: 3px;">Merci pour votre confiance !</p>
+        <p style="font-size: 8px; color: #555; margin: 0;">${t("Vérification :", "Verification:")} https://globalpos.app</p>
+        <p style="font-size: 9px; font-weight: bold; margin-top: 3px;">${t("Merci pour votre confiance !", "Thank you for your trust!")}</p>
       </div>
     `;
 
@@ -728,8 +730,8 @@ function POSPageContent() {
     const storeName = authStore?.name || tenant?.name || "Kuettu Global POS";
     const storeLogo = authStore?.logoUrl || tenant?.logoUrl;
     const cust = customers.find((c) => c.id === sale.customerId);
-    const dateStr = new Date(sale.createdAt).toLocaleDateString("fr-FR");
-    const timeStr = new Date(sale.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const dateStr = new Date(sale.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR");
+    const timeStr = new Date(sale.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", { hour: "2-digit", minute: "2-digit" });
 
     const itemsRows = items
       .map(
@@ -737,7 +739,7 @@ function POSPageContent() {
         <tr style="border-bottom: 1px solid #e2e8f0; font-size: 11px;">
           <td style="padding: 8px; text-align: center; color: #64748b;">${idx + 1}</td>
           <td style="padding: 8px;">
-            <b style="color: #0f172a;">${it.productName || "Article"}</b>
+            <b style="color: #0f172a;">${it.productName || t("Article", "Item")}</b>
             ${it.unitOfMeasure ? `<span style="font-size: 10px; color: #64748b; margin-left: 4px;">(${it.unitOfMeasure})</span>` : ""}
           </td>
           <td style="padding: 8px; text-align: center; font-weight: bold;">${it.quantity}</td>
@@ -757,32 +759,32 @@ function POSPageContent() {
             <h1 style="font-size: 20px; font-weight: 900; color: #1e3a8a; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">${storeName}</h1>
             ${authStore?.businessType ? `<p style="font-size: 11px; color: #64748b; margin: 2px 0;">${authStore.businessType}</p>` : ""}
             ${authStore?.address ? `<p style="font-size: 11px; color: #475569; margin: 2px 0;">📍 ${authStore.address}</p>` : ""}
-            ${authStore?.phone ? `<p style="font-size: 11px; color: #475569; margin: 2px 0;">📞 Tél : ${authStore.phone}</p>` : ""}
+            ${authStore?.phone ? `<p style="font-size: 11px; color: #475569; margin: 2px 0;">📞 ${t("Tél :", "Tel:")} ${authStore.phone}</p>` : ""}
             ${tenant?.email ? `<p style="font-size: 11px; color: #475569; margin: 2px 0;">✉️ Email : ${tenant.email}</p>` : ""}
           </div>
           <div style="text-align: right;">
             <div style="display: inline-block; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; margin-bottom: 6px;">
-              FACTURE OFFICIELLE (ACQUITTÉE)
+              ${t("FACTURE OFFICIELLE (ACQUITTÉE)", "OFFICIAL INVOICE (PAID)")}
             </div>
-            <h2 style="font-size: 15px; font-weight: 800; color: #0f172a; margin: 0;">N° ${sale.receiptNumber}</h2>
-            <p style="font-size: 11px; color: #64748b; margin: 3px 0 0 0;">Date : <b>${dateStr}</b> à ${timeStr}</p>
-            ${sale.tableOrLabel ? `<p style="font-size: 11px; color: #1e3a8a; margin: 2px 0; font-weight: bold;">Table / Réf : ${sale.tableOrLabel}</p>` : ""}
+            <h2 style="font-size: 15px; font-weight: 800; color: #0f172a; margin: 0;">${t("N°", "#")} ${sale.receiptNumber}</h2>
+            <p style="font-size: 11px; color: #64748b; margin: 3px 0 0 0;">${t("Date :", "Date:")} <b>${dateStr}</b> ${t("à", "at")} ${timeStr}</p>
+            ${sale.tableOrLabel ? `<p style="font-size: 11px; color: #1e3a8a; margin: 2px 0; font-weight: bold;">${t("Table / Réf :", "Table / Ref:")} ${sale.tableOrLabel}</p>` : ""}
           </div>
         </div>
 
         <!-- Client & Payment Meta -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 24px;">
           <div>
-            <span style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px;">Client / Destinataire :</span>
-            <div style="font-size: 14px; font-weight: bold; color: #0f172a; margin-top: 3px;">${cust?.name || "Client Comptant (Passager)"}</div>
-            ${cust?.phone ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">Tél : ${cust.phone}</div>` : ""}
-            ${cust?.address ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">Adresse : ${cust.address}</div>` : ""}
+            <span style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px;">${t("Client / Destinataire :", "Customer / Recipient:")}</span>
+            <div style="font-size: 14px; font-weight: bold; color: #0f172a; margin-top: 3px;">${cust?.name || t("Client Comptant (Passager)", "Walk-in Cash Customer")}</div>
+            ${cust?.phone ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">${t("Tél :", "Tel:")} ${cust.phone}</div>` : ""}
+            ${cust?.address ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">${t("Adresse :", "Address:")} ${cust.address}</div>` : ""}
           </div>
           <div>
-            <span style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px;">Modalités de Règlement :</span>
-            <div style="font-size: 11px; color: #334155; margin-top: 3px;">Moyen de paiement : <b>${sale.paymentMethod}</b></div>
-            <div style="font-size: 11px; color: #334155; margin-top: 2px;">Caissier / Opérateur : <b>${user?.name || "Caisse Principale"}</b></div>
-            ${sale.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 2px;">Note : ${sale.notes}</div>` : ""}
+            <span style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px;">${t("Modalités de Règlement :", "Payment Terms:")}</span>
+            <div style="font-size: 11px; color: #334155; margin-top: 3px;">${t("Moyen de paiement :", "Payment method:")} <b>${sale.paymentMethod}</b></div>
+            <div style="font-size: 11px; color: #334155; margin-top: 2px;">${t("Caissier / Opérateur :", "Cashier / Operator:")} <b>${user?.name || t("Caisse Principale", "Main Register")}</b></div>
+            ${sale.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 2px;">${t("Note :", "Note:")} ${sale.notes}</div>` : ""}
           </div>
         </div>
 
@@ -791,10 +793,10 @@ function POSPageContent() {
           <thead>
             <tr style="background: #1e3a8a; color: #ffffff; text-align: left;">
               <th style="padding: 8px; width: 35px; text-align: center;">#</th>
-              <th style="padding: 8px;">Désignation de l'article</th>
-              <th style="padding: 8px; width: 70px; text-align: center;">Qté</th>
-              <th style="padding: 8px; width: 110px; text-align: right;">Prix Unitaire</th>
-              <th style="padding: 8px; width: 120px; text-align: right;">Montant Total</th>
+              <th style="padding: 8px;">${t("Désignation de l'article", "Item Description")}</th>
+              <th style="padding: 8px; width: 70px; text-align: center;">${t("Qté", "Qty")}</th>
+              <th style="padding: 8px; width: 110px; text-align: right;">${t("Prix Unitaire", "Unit Price")}</th>
+              <th style="padding: 8px; width: 120px; text-align: right;">${t("Montant Total", "Total Amount")}</th>
             </tr>
           </thead>
           <tbody>
@@ -807,25 +809,25 @@ function POSPageContent() {
           <div style="width: 320px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; font-size: 11px;">
             ${sale.subtotalAmount && sale.subtotalAmount !== sale.totalAmount ? `
               <div style="display: flex; justify-content: space-between; margin-bottom: 4px; color: #475569;">
-                <span>Sous-total Brut :</span>
+                <span>${t("Sous-total Brut :", "Gross Subtotal:")}</span>
                 <span>${formatMoney(sale.subtotalAmount)}</span>
               </div>` : ""}
             ${sale.discountAmount && sale.discountAmount > 0 ? `
               <div style="display: flex; justify-content: space-between; margin-bottom: 4px; color: #15803d; font-weight: bold;">
-                <span>Remise déduite :</span>
+                <span>${t("Remise déduite :", "Discount deducted:")}</span>
                 <span>-${formatMoney(sale.discountAmount)}</span>
               </div>` : ""}
             <div style="display: flex; justify-content: space-between; margin-top: 4px; padding-top: 6px; border-top: 2px solid #cbd5e1; font-size: 14px; font-weight: 900; color: #1e3a8a;">
-              <span>TOTAL NET :</span>
+              <span>${t("TOTAL NET :", "NET TOTAL:")}</span>
               <span>${formatMoney(sale.totalAmount)}</span>
             </div>
             <div style="display: flex; justify-content: space-between; margin-top: 4px; font-weight: bold; color: #047857;">
-              <span>Montant Payé (${sale.paymentMethod}) :</span>
+              <span>${t("Montant Payé", "Amount Paid")} (${sale.paymentMethod}) :</span>
               <span>${formatMoney(sale.amountPaid)}</span>
             </div>
             ${sale.debtAmount > 0 ? `
               <div style="display: flex; justify-content: space-between; margin-top: 4px; padding-top: 4px; border-top: 1px solid #fecdd3; font-weight: 900; color: #b91c1c;">
-                <span>Reste en Dette :</span>
+                <span>${t("Reste en Dette :", "Balance Due (Debt):")}</span>
                 <span>${formatMoney(sale.debtAmount)}</span>
               </div>` : ""}
           </div>
@@ -834,11 +836,11 @@ function POSPageContent() {
         <!-- Signatures & Official Validation Stamp -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 24px; padding-top: 16px; border-top: 1px dashed #cbd5e1;">
           <div style="text-align: center; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; height: 90px; display: flex; flex-direction: column; justify-content: space-between;">
-            <span style="font-size: 10px; font-weight: bold; color: #64748b;">Signature & Cachet Client</span>
+            <span style="font-size: 10px; font-weight: bold; color: #64748b;">${t("Signature & Cachet Client", "Customer Signature & Stamp")}</span>
             <div style="border-bottom: 1px dashed #cbd5e1; width: 60%; margin: 0 auto;"></div>
           </div>
           <div style="text-align: center; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; height: 90px; display: flex; flex-direction: column; justify-content: space-between;">
-            <span style="font-size: 10px; font-weight: bold; color: #64748b;">Signature & Cachet Caisse / Établissement</span>
+            <span style="font-size: 10px; font-weight: bold; color: #64748b;">${t("Signature & Cachet Caisse / Établissement", "Cashier / Store Signature & Stamp")}</span>
             <div style="border-bottom: 1px dashed #cbd5e1; width: 60%; margin: 0 auto;"></div>
           </div>
         </div>
@@ -846,13 +848,13 @@ function POSPageContent() {
         <!-- Footer with QR Code & Platform Verification -->
         <div style="border-top: 2px solid #e2e8f0; padding-top: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 9px; color: #64748b;">
           <div>
-            <p style="margin: 0; font-weight: bold; color: #0f172a;">Facture certifiée conforme générée par Kuettu Global POS</p>
-            <p style="margin: 2px 0;">Vérification d'authenticité : <a href="https://globalpos.app" target="_blank" style="color: #2563eb; text-decoration: none;">https://globalpos.app</a></p>
-            <p style="margin: 2px 0;">Merci pour votre confiance !</p>
+            <p style="margin: 0; font-weight: bold; color: #0f172a;">${t("Facture certifiée conforme générée par Kuettu Global POS", "Certified invoice generated by Kuettu Global POS")}</p>
+            <p style="margin: 2px 0;">${t("Vérification d'authenticité :", "Authenticity verification:")} <a href="https://globalpos.app" target="_blank" style="color: #2563eb; text-decoration: none;">https://globalpos.app</a></p>
+            <p style="margin: 2px 0;">${t("Merci pour votre confiance !", "Thank you for your trust!")}</p>
           </div>
           <div style="text-align: center;">
             <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=https%3A%2F%2Fglobalpos.app" alt="QR Code Kuettu Global POS" style="width: 50px; height: 50px; display: block; margin: 0 auto 2px auto;" />
-            <span style="font-size: 8px; color: #94a3b8;">Scanner pour vérifier</span>
+            <span style="font-size: 8px; color: #94a3b8;">${t("Scanner pour vérifier", "Scan to verify")}</span>
           </div>
         </div>
       </div>
@@ -869,37 +871,37 @@ function POSPageContent() {
     const cust = customers.find((c) => c.id === sale.customerId);
     const storeName = authStore?.name || tenant?.name || "Kuettu Global POS";
 
-    let text = `🧾 *FACTURE / TICKET DE CAISSE*\n`;
+    let text = `🧾 *${t("FACTURE / TICKET DE CAISSE", "INVOICE / SALES RECEIPT")}*\n`;
     text += `🏬 *${storeName.toUpperCase()}*\n`;
     if (authStore?.address) text += `📍 ${authStore.address}\n`;
     if (authStore?.phone) text += `📞 ${authStore.phone}\n`;
     text += `--------------------------------\n`;
-    text += `N° Facture: ${sale.receiptNumber}\n`;
-    if (sale.tableOrLabel) text += `📍 Table / Ref: ${sale.tableOrLabel}\n`;
-    text += `Date: ${new Date(sale.createdAt).toLocaleDateString("fr-FR")} à ${new Date(sale.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}\n`;
-    text += `Caissier: ${user?.name || "Caisse"}\n`;
-    if (cust) text += `Client: ${cust.name}\n`;
+    text += `${t("N° Facture:", "Receipt #:")} ${sale.receiptNumber}\n`;
+    if (sale.tableOrLabel) text += `📍 ${t("Table / Ref:", "Table / Ref:")} ${sale.tableOrLabel}\n`;
+    text += `${t("Date:", "Date:")} ${new Date(sale.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR")} ${t("à", "at")} ${new Date(sale.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", { hour: "2-digit", minute: "2-digit" })}\n`;
+    text += `${t("Caissier:", "Cashier:")} ${user?.name || t("Caisse", "Register")}\n`;
+    if (cust) text += `${t("Client:", "Customer:")} ${cust.name}\n`;
     text += `--------------------------------\n`;
 
     items.forEach((it) => {
-      text += `• ${it.productName || "Article"} x${it.quantity} = ${formatMoney(it.quantity * it.unitPrice)}\n`;
+      text += `• ${it.productName || t("Article", "Item")} x${it.quantity} = ${formatMoney(it.quantity * it.unitPrice)}\n`;
     });
 
     if (sale.subtotalAmount && sale.subtotalAmount !== sale.totalAmount) {
-      text += `\nSous-total Brut : ${formatMoney(sale.subtotalAmount)}\n`;
+      text += `\n${t("Sous-total Brut :", "Gross Subtotal:")} ${formatMoney(sale.subtotalAmount)}\n`;
       if (sale.discountAmount && sale.discountAmount > 0) {
-        text += `Remise déduite : -${formatMoney(sale.discountAmount)}\n`;
+        text += `${t("Remise déduite :", "Discount deducted:")} -${formatMoney(sale.discountAmount)}\n`;
       }
     }
 
-    text += `*TOTAL NET : ${formatMoney(sale.totalAmount)}*\n`;
-    text += `Montant Réglé : ${formatMoney(sale.amountPaid)}\n`;
+    text += `*${t("TOTAL NET :", "NET TOTAL:")} ${formatMoney(sale.totalAmount)}*\n`;
+    text += `${t("Montant Réglé :", "Amount Paid:")} ${formatMoney(sale.amountPaid)}\n`;
 
     if (sale.debtAmount > 0) {
-      text += `⚠️ *Reste en Dette : ${formatMoney(sale.debtAmount)}*\n`;
+      text += `⚠️ *${t("Reste en Dette :", "Balance Due:")} ${formatMoney(sale.debtAmount)}*\n`;
     }
 
-    text += `\n_Merci pour votre confiance !_`;
+    text += `\n_${t("Merci pour votre confiance !", "Thank you for your trust!")}_`;
 
     const encoded = encodeURIComponent(text);
     const phoneToUse = cust?.phone?.replace(/\D/g, "") || "";
@@ -912,14 +914,14 @@ function POSPageContent() {
       <div className="flex-1 flex items-center justify-center bg-slate-100">
         <div className="text-center text-slate-400">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Chargement de la caisse Kuettu Global POS...</p>
+          <p className="text-xs">{t("Chargement de la caisse Kuettu Global POS...", "Loading Kuettu Global POS register...")}</p>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Caisse Verrouillée" />;
+    return <PinLockScreen title={t("Caisse Verrouillée", "Register Locked")} />;
   }
 
   return (
@@ -936,7 +938,7 @@ function POSPageContent() {
           }`}
         >
           <Package className="w-3.5 h-3.5" />
-          <span>Articles ({filteredProducts.length})</span>
+          <span>{t("Articles", "Items")} ({filteredProducts.length})</span>
         </button>
 
         <button
@@ -949,7 +951,7 @@ function POSPageContent() {
           }`}
         >
           <ShoppingBag className="w-3.5 h-3.5" />
-          <span>Panier & Caisse</span>
+          <span>{t("Panier & Caisse", "Cart & Checkout")}</span>
           {totalItemsCount > 0 && (
             <span className="px-1.5 py-0.2 rounded-full bg-blue-600 text-white text-[10px] font-black shadow-xs">
               {totalItemsCount}
@@ -972,7 +974,7 @@ function POSPageContent() {
                   <Layers className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-black uppercase tracking-wider text-slate-600">
-                  Grille Tarifaire :
+                  {t("Grille Tarifaire :", "Pricing Tier:")}
                 </span>
               </div>
 
@@ -999,7 +1001,7 @@ function POSPageContent() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Rechercher article, code-barres..."
+                  placeholder={t("Rechercher article, code-barres...", "Search item, barcode...")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-8 py-1.5 sm:py-2 bg-slate-50 hover:bg-slate-100/80 focus:bg-white rounded-xl text-xs sm:text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
@@ -1018,7 +1020,7 @@ function POSPageContent() {
                 type="button"
                 onClick={() => syncNow()}
                 disabled={isSyncing}
-                title="Synchroniser immédiatement les données avec tous les terminaux"
+                title={t("Synchroniser immédiatement les données avec tous les terminaux", "Sync data immediately with all terminals")}
                 className={`p-2 rounded-xl border flex items-center justify-center transition-all ${
                   isSyncing
                     ? "bg-blue-50 border-blue-200 text-blue-600 shadow-xs"
@@ -1041,7 +1043,7 @@ function POSPageContent() {
                       : "bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/80"
                   }`}
                 >
-                  {cat}
+                  {cat === "Tous" ? t("Tous", "All") : cat}
                 </button>
               ))}
             </div>
@@ -1053,7 +1055,11 @@ function POSPageContent() {
           <div className="shrink-0 bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 text-white px-3 py-1.5 sm:py-2 flex items-center gap-2 overflow-x-auto shadow-sm no-scrollbar z-10 animate-in slide-in-from-top-2">
             <div className="flex items-center gap-1.5 text-xs font-black shrink-0 pr-1 border-r border-amber-400/50">
               <Clock className="w-3.5 h-3.5" />
-              <span>{heldOrders.length} Facture{heldOrders.length > 1 ? "s" : ""} en attente :</span>
+              <span>
+                {isEn
+                  ? `${heldOrders.length} Pending bill${heldOrders.length > 1 ? "s" : ""}:`
+                  : `${heldOrders.length} Facture${heldOrders.length > 1 ? "s" : ""} en attente :`}
+              </span>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -1065,7 +1071,7 @@ function POSPageContent() {
                     setMobileTab("CART");
                   }}
                   className="bg-white/95 hover:bg-white text-slate-900 px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-2xs hover:scale-105 transition-all touch-press"
-                  title="Cliquer pour charger et encaisser cette facture"
+                  title={t("Cliquer pour charger et encaisser cette facture", "Click to load and collect payment for this bill")}
                 >
                   <Utensils className="w-3 h-3 text-amber-600" />
                   <span>{order.label}</span>
@@ -1083,18 +1089,18 @@ function POSPageContent() {
           {filteredProducts.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-400 py-12 text-center">
               <Package className="w-12 h-12 stroke-1 text-slate-300 mb-2" />
-              <p className="font-bold text-slate-700 text-sm">Aucun article trouvé</p>
+              <p className="font-bold text-slate-700 text-sm">{t("Aucun article trouvé", "No items found")}</p>
               <p className="text-xs text-slate-400 mt-1 max-w-xs">
                 {isWaiter
-                  ? "Aucun article n'est disponible pour la vente actuellement."
-                  : "Ajoutez des produits dans votre inventaire pour commencer à vendre."}
+                  ? t("Aucun article n'est disponible pour la vente actuellement.", "No items are currently available for sale.")
+                  : t("Ajoutez des produits dans votre inventaire pour commencer à vendre.", "Add products to your inventory to start selling.")}
               </p>
               {!isWaiter && (isOwner || isManager) && (
                 <Link
                   href="/inventory"
                   className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
                 >
-                  + Ajouter des Articles
+                  {t("+ Ajouter des Articles", "+ Add Items")}
                 </Link>
               )}
             </div>
@@ -1145,7 +1151,7 @@ function POSPageContent() {
                             : "bg-black/60 text-white backdrop-blur-xs"
                         }`}
                       >
-                        {isOutOfStock ? "Épuisé" : `Stock: ${p.stockQuantity}`}
+                        {isOutOfStock ? t("Épuisé", "Out of stock") : `${t("Stock:", "Stock:")} ${p.stockQuantity}`}
                       </span>
 
                       {/* Tariff Indicator Pill on Image */}
@@ -1215,7 +1221,7 @@ function POSPageContent() {
               className="min-w-0 text-left flex-1 p-1 hover:opacity-80 transition-opacity"
             >
               <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">
-                {totalItemsCount} art. • Panier
+                {totalItemsCount} {t("art. • Panier", "items • Cart")}
               </span>
               <span className="text-sm font-black text-emerald-400 font-mono truncate block">
                 {formatMoney(totalAmount)}
@@ -1228,7 +1234,7 @@ function POSPageContent() {
                 onClick={() => setMobileTab("CART")}
                 className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 touch-press"
               >
-                Détail
+                {t("Détail", "Details")}
               </button>
               <button
                 type="button"
@@ -1244,7 +1250,7 @@ function POSPageContent() {
                 className="py-2 px-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-md shadow-blue-600/30 flex items-center gap-1.5 touch-press"
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>Encaisser</span>
+                <span>{t("Encaisser", "Checkout")}</span>
               </button>
             </div>
           </div>
@@ -1263,12 +1269,12 @@ function POSPageContent() {
               type="button"
               onClick={() => setMobileTab("CATALOG")}
               className="md:hidden p-1.5 -ml-1 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl flex items-center gap-1 text-xs font-bold transition-colors"
-              title="Retour aux articles"
+              title={t("Retour aux articles", "Back to items")}
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <ShoppingBag className="w-4 h-4 text-blue-600" />
-            <h2 className="font-extrabold text-slate-900 text-sm">Panier & Facture</h2>
+            <h2 className="font-extrabold text-slate-900 text-sm">{t("Panier & Facture", "Cart & Invoice")}</h2>
             {totalItemsCount > 0 && (
               <span className="bg-blue-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
                 {totalItemsCount}
@@ -1281,10 +1287,10 @@ function POSPageContent() {
             <button
               onClick={() => setIsHoldModalOpen(true)}
               className="p-1.5 px-2 rounded-xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center gap-1 transition-all"
-              title="Gérer les tickets et tables en attente"
+              title={t("Gérer les tickets et tables en attente", "Manage pending tickets and tables")}
             >
               <Clock className="w-3.5 h-3.5" />
-              <span>Hold</span>
+              <span>{t("Hold", "Hold")}</span>
               {heldOrders.length > 0 && (
                 <span className="w-4 h-4 rounded-full bg-amber-600 text-white text-[10px] font-black flex items-center justify-center">
                   {heldOrders.length}
@@ -1296,7 +1302,7 @@ function POSPageContent() {
               <button
                 onClick={clearCart}
                 className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
-                title="Vider le panier"
+                title={t("Vider le panier", "Clear cart")}
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -1311,20 +1317,20 @@ function POSPageContent() {
             <div className="flex items-center justify-between bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-xl text-xs">
               <div className="flex items-center gap-1.5 font-bold text-amber-900 truncate">
                 <Utensils className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span className="truncate">Emplacement : <b>{tableOrLabel}</b></span>
+                <span className="truncate">{t("Emplacement :", "Location:")} <b>{tableOrLabel}</b></span>
               </div>
               <button
                 onClick={() => setTableOrLabel("")}
                 className="text-[10px] text-amber-700 hover:text-rose-600 font-bold shrink-0 ml-1"
               >
-                Retirer
+                {t("Retirer", "Remove")}
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-1.5">
               <input
                 type="text"
-                placeholder="Table / Note (ex: Table 4, Terrasse)..."
+                placeholder={t("Table / Note (ex: Table 4, Terrasse)...", "Table / Note (e.g. Table 4, Patio)...")}
                 value={tableOrLabel}
                 onChange={(e) => setTableOrLabel(e.target.value)}
                 className="w-full p-1.5 px-2.5 bg-slate-50 focus:bg-white rounded-xl text-xs border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none"
@@ -1337,14 +1343,14 @@ function POSPageContent() {
             <div className="flex items-center justify-between mb-1">
               <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                 <User className="w-3 h-3 text-slate-400" />
-                <span>Client (optionnel / carnet dette)</span>
+                <span>{t("Client (optionnel / carnet dette)", "Customer (optional / debt ledger)")}</span>
               </label>
               <button
                 onClick={() => setIsNewCustomerModalOpen(true)}
                 className="text-[11px] text-blue-600 hover:text-blue-700 font-bold flex items-center gap-0.5"
               >
                 <UserPlus className="w-3 h-3" />
-                <span>+ Nouveau</span>
+                <span>{t("+ Nouveau", "+ New")}</span>
               </button>
             </div>
             <select
@@ -1352,10 +1358,10 @@ function POSPageContent() {
               onChange={(e) => setSelectedCustomerId(e.target.value)}
               className="w-full p-1.5 sm:p-2 bg-slate-50 rounded-xl text-xs font-semibold border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">-- Client Comptant (Passager) --</option>
+              <option value="">{t("-- Client Comptant (Passager) --", "-- Walk-in Cash Customer --")}</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} {c.currentDebtBalance > 0 ? `(Dette: ${formatMoney(c.currentDebtBalance)})` : ""}
+                  {c.name} {c.currentDebtBalance > 0 ? `(${t("Dette:", "Debt:")} ${formatMoney(c.currentDebtBalance)})` : ""}
                 </option>
               ))}
             </select>
@@ -1370,7 +1376,7 @@ function POSPageContent() {
                 <div className="flex items-center justify-between px-1">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Factures en attente ({heldOrders.length})</span>
+                    <span>{t("Factures en attente", "Pending bills")} ({heldOrders.length})</span>
                   </span>
                 </div>
                 <div className="space-y-1.5">
@@ -1394,7 +1400,7 @@ function POSPageContent() {
                           )}
                         </div>
                         <div className="text-[11px] text-amber-900 font-black mt-0.5">
-                          {formatMoney(order.totalAmount || order.subtotalAmount || 0)} • <span className="text-slate-500 font-normal text-[10px]">{order.items?.length || 0} article{(order.items?.length || 0) > 1 ? "s" : ""}</span>
+                          {formatMoney(order.totalAmount || order.subtotalAmount || 0)} • <span className="text-slate-500 font-normal text-[10px]">{order.items?.length || 0} {isEn ? `item${(order.items?.length || 0) > 1 ? "s" : ""}` : `article${(order.items?.length || 0) > 1 ? "s" : ""}`}</span>
                         </div>
                       </div>
 
@@ -1402,7 +1408,7 @@ function POSPageContent() {
                         onClick={() => handleRestoreHeldOrder(order)}
                         className="py-1 px-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-xs flex items-center gap-1 shrink-0 touch-press"
                       >
-                        <span>Encaisser</span>
+                        <span>{t("Encaisser", "Checkout")}</span>
                         <ArrowRight className="w-3 h-3" />
                       </button>
                     </div>
@@ -1412,8 +1418,8 @@ function POSPageContent() {
             ) : (
               <div className="h-full min-h-[120px] flex flex-col items-center justify-center text-slate-400 text-center py-4">
                 <Receipt className="w-7 h-7 stroke-1 text-slate-300 mb-1" />
-                <p className="text-xs font-bold text-slate-700">Panier vide</p>
-                <p className="text-[11px] text-slate-400">Touchez un article pour constituer la facture</p>
+                <p className="text-xs font-bold text-slate-700">{t("Panier vide", "Empty cart")}</p>
+                <p className="text-[11px] text-slate-400">{t("Touchez un article pour constituer la facture", "Tap an item to build the invoice")}</p>
               </div>
             )
           ) : (
@@ -1490,21 +1496,21 @@ function POSPageContent() {
           {/* Subtotal, Discount & Total Net */}
           <div className="space-y-0.5 text-xs">
             <div className="flex items-center justify-between text-slate-500">
-              <span>Sous-total Brut :</span>
+              <span>{t("Sous-total Brut :", "Gross Subtotal:")}</span>
               <span className="font-semibold">{formatMoney(subtotalAmount)}</span>
             </div>
 
             {discountAmount > 0 && (
               <div className="flex items-center justify-between text-emerald-700 font-bold">
                 <span>
-                  Remise ({discountType === "PERCENT" ? `${discountValue}%` : "Fixe"}) :
+                  {t("Remise", "Discount")} ({discountType === "PERCENT" ? `${discountValue}%` : t("Fixe", "Fixed")}) :
                 </span>
                 <span>- {formatMoney(discountAmount)}</span>
               </div>
             )}
 
             <div className="flex items-center justify-between pt-1 border-t border-slate-200">
-              <span className="text-xs text-slate-700 font-bold">Net à Payer :</span>
+              <span className="text-xs text-slate-700 font-bold">{t("Net à Payer :", "Net Due:")}</span>
               <span className="text-base sm:text-lg font-black text-slate-900">
                 {formatMoney(totalAmount)}
               </span>
@@ -1519,10 +1525,10 @@ function POSPageContent() {
                 onClick={() => setIsHoldModalOpen(true)}
                 disabled={cart.length === 0}
                 className="py-2 px-2 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
-                title="Générer et imprimer la facture à payer pour le client"
+                title={t("Générer et imprimer la facture à payer pour le client", "Generate and print the bill to pay for the customer")}
               >
                 <Printer className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span>Facture à Payer</span>
+                <span>{t("Facture à Payer", "Bill to Pay")}</span>
               </button>
 
               {/* Remise (Réservée au Gérant ou Caissier) */}
@@ -1535,11 +1541,11 @@ function POSPageContent() {
                       ? "border-emerald-500 bg-emerald-500 text-white shadow-xs"
                       : "border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800"
                   }`}
-                  title="Appliquer une réduction (Gérant & Caissier)"
+                  title={t("Appliquer une réduction (Gérant & Caissier)", "Apply a discount (Manager & Cashier)")}
                 >
                   <Tag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>
-                    {discountAmount > 0 ? `Remise (-${formatMoney(discountAmount)})` : "Remise"}
+                    {discountAmount > 0 ? `${t("Remise", "Discount")} (-${formatMoney(discountAmount)})` : t("Remise", "Discount")}
                   </span>
                 </button>
               )}
@@ -1556,13 +1562,13 @@ function POSPageContent() {
                       ? "border-emerald-500 bg-emerald-500 text-white shadow-xs"
                       : "border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800"
                   }`}
-                  title="Appliquer une réduction sur la vente"
+                  title={t("Appliquer une réduction sur la vente", "Apply a discount to the sale")}
                 >
                   <Tag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>
                     {discountAmount > 0
-                      ? `Remise Appliquée (-${formatMoney(discountAmount)})`
-                      : "Appliquer une Remise"}
+                      ? `${t("Remise Appliquée", "Discount Applied")} (-${formatMoney(discountAmount)})`
+                      : t("Appliquer une Remise", "Apply Discount")}
                   </span>
                 </button>
               )}
@@ -1579,7 +1585,7 @@ function POSPageContent() {
                 className="w-full py-3 sm:py-3.5 px-4 rounded-2xl font-black text-xs sm:text-sm text-white bg-amber-600 hover:bg-amber-500 flex items-center justify-center gap-2 shadow-lg shadow-amber-600/30 transition-all touch-press disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed"
               >
                 <Utensils className="w-4 h-4" />
-                <span>Enregistrer Table / Bon de Commande</span>
+                <span>{t("Enregistrer Table / Bon de Commande", "Save Table / Order Ticket")}</span>
               </button>
 
               {/* Secondary action: Encaisser with Supervisor PIN */}
@@ -1594,7 +1600,7 @@ function POSPageContent() {
                 className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
               >
                 <Lock className="w-3.5 h-3.5 text-amber-600" />
-                <span>Encaisser (PIN Superviseur Requis)</span>
+                <span>{t("Encaisser (PIN Superviseur Requis)", "Checkout (Supervisor PIN Required)")}</span>
               </button>
             </div>
           ) : (
@@ -1612,12 +1618,12 @@ function POSPageContent() {
               {isFreeQuotaReached ? (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>Quota 100 ventes atteint (Passer à Pro)</span>
+                  <span>{t("Quota 100 ventes atteint (Passer à Pro)", "100 sales quota reached (Upgrade to Pro)")}</span>
                 </>
               ) : (
                 <>
                   <CreditCard className="w-4 h-4" />
-                  <span>Encaisser ({formatMoney(totalAmount)})</span>
+                  <span>{t("Encaisser", "Checkout")} ({formatMoney(totalAmount)})</span>
                 </>
               )}
             </button>
@@ -1679,7 +1685,7 @@ function POSPageContent() {
             className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-100"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <h3 className="font-bold text-slate-900 text-base">Ajouter un Client</h3>
+              <h3 className="font-bold text-slate-900 text-base">{t("Ajouter un Client", "Add a Customer")}</h3>
               <button
                 type="button"
                 onClick={() => setIsNewCustomerModalOpen(false)}
@@ -1692,12 +1698,12 @@ function POSPageContent() {
             <div className="space-y-3 mb-4">
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Nom complet / Surnom *
+                  {t("Nom complet / Surnom *", "Full name / Nickname *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="ex: M. Jean-Paul Bakayoko"
+                  placeholder={t("ex: M. Jean-Paul Bakayoko", "e.g. Mr. Jean-Paul Bakayoko")}
                   value={newCustomerName}
                   onChange={(e) => setNewCustomerName(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none"
@@ -1707,13 +1713,13 @@ function POSPageContent() {
 
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Numéro WhatsApp / Téléphone
+                  {t("Numéro WhatsApp / Téléphone", "WhatsApp / Phone Number")}
                 </label>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="tel"
-                    placeholder="ex: +243 81 234 56 78"
+                    placeholder={t("ex: +243 81 234 56 78", "e.g. +243 81 234 56 78")}
                     value={newCustomerPhone}
                     onChange={(e) => setNewCustomerPhone(e.target.value)}
                     className="w-full pl-9 pr-3 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none"
@@ -1728,13 +1734,13 @@ function POSPageContent() {
                 onClick={() => setIsNewCustomerModalOpen(false)}
                 className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
-                Annuler
+                {t("Annuler", "Cancel")}
               </button>
               <button
                 type="submit"
                 className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/20"
               >
-                Enregistrer
+                {t("Enregistrer", "Save")}
               </button>
             </div>
           </form>
@@ -1751,8 +1757,8 @@ function POSPageContent() {
                   <Lock className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-white text-sm">Autorisation Encaissement</h3>
-                  <p className="text-[11px] text-slate-400">Rôle Serveur / Serveuse</p>
+                  <h3 className="font-bold text-white text-sm">{t("Autorisation Encaissement", "Checkout Authorization")}</h3>
+                  <p className="text-[11px] text-slate-400">{t("Rôle Serveur / Serveuse", "Server Role")}</p>
                 </div>
               </div>
               <button
@@ -1764,7 +1770,7 @@ function POSPageContent() {
             </div>
 
             <div className="text-xs text-slate-300">
-              L'encaissement direct est réservé au Gérant / Superviseur. Saisissez le code PIN Superviseur pour encaisser cette commande.
+              {t("L'encaissement direct est réservé au Gérant / Superviseur. Saisissez le code PIN Superviseur pour encaisser cette commande.", "Direct checkout is reserved for the Manager / Supervisor. Enter the Supervisor PIN code to collect payment for this order.")}
             </div>
 
             {waiterPinError && (
@@ -1778,7 +1784,7 @@ function POSPageContent() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (waiterPinInput.length < 4) {
-                  setWaiterPinError("Code PIN à 4 chiffres requis.");
+                  setWaiterPinError(t("Code PIN à 4 chiffres requis.", "4-digit PIN code required."));
                   return;
                 }
                 const isSuper = terminalUsers.find(
@@ -1792,7 +1798,7 @@ function POSPageContent() {
                   setWaiterPinError(null);
                   setIsPaymentModalOpen(true);
                 } else {
-                  setWaiterPinError("Code PIN incorrect ou rôle non autorisé (Gérant requis).");
+                  setWaiterPinError(t("Code PIN incorrect ou rôle non autorisé (Gérant requis).", "Incorrect PIN or unauthorized role (Manager required)."));
                   setWaiterPinInput("");
                 }
               }}
@@ -1800,7 +1806,7 @@ function POSPageContent() {
             >
               <div>
                 <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">
-                  Code PIN Superviseur (4 chiffres)
+                  {t("Code PIN Superviseur (4 chiffres)", "Supervisor PIN Code (4 digits)")}
                 </label>
                 <input
                   type="password"
@@ -1821,14 +1827,14 @@ function POSPageContent() {
                   onClick={() => setIsWaiterUnlockModalOpen(false)}
                   className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={waiterPinInput.length < 4}
                   className="py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-amber-600/30"
                 >
-                  Déverrouiller
+                  {t("Déverrouiller", "Unlock")}
                 </button>
               </div>
             </form>
@@ -1874,12 +1880,12 @@ function POSPageContent() {
 
             <div className="my-2 border-t border-dashed border-slate-200" />
 
-            <h3 className="font-extrabold text-slate-900 text-base mb-0.5">Ticket de Vente</h3>
+            <h3 className="font-extrabold text-slate-900 text-base mb-0.5">{t("Ticket de Vente", "Sales Receipt")}</h3>
             <div className="text-[11px] text-slate-500 mb-2.5 flex items-center justify-between px-1">
-              <span>N° {completedSale.sale.receiptNumber}</span>
+              <span>{t("N°", "#")} {completedSale.sale.receiptNumber}</span>
               <span>
-                {new Date(completedSale.sale.createdAt).toLocaleDateString("fr-FR")}{" "}
-                {new Date(completedSale.sale.createdAt).toLocaleTimeString("fr-FR", {
+                {new Date(completedSale.sale.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR")}{" "}
+                {new Date(completedSale.sale.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
@@ -1888,7 +1894,7 @@ function POSPageContent() {
 
             {completedSale.sale.tableOrLabel && (
               <div className="mb-2 text-xs font-bold text-amber-800 bg-amber-50 py-1 px-2 rounded-lg border border-amber-200">
-                📍 Table / Ref : {completedSale.sale.tableOrLabel}
+                📍 {t("Table / Ref :", "Table / Ref:")} {completedSale.sale.tableOrLabel}
               </div>
             )}
 
@@ -1898,7 +1904,7 @@ function POSPageContent() {
                 {completedSale.items.map((it, idx) => (
                   <div key={idx} className="flex justify-between text-slate-700 text-[11px]">
                     <span className="truncate max-w-[150px]">
-                      {it.productName || "Article"} (x{it.quantity})
+                      {it.productName || t("Article", "Item")} (x{it.quantity})
                     </span>
                     <span className="font-semibold">{formatMoney(it.quantity * it.unitPrice)}</span>
                   </div>
@@ -1908,32 +1914,32 @@ function POSPageContent() {
               {completedSale.sale.subtotalAmount &&
                 completedSale.sale.subtotalAmount !== completedSale.sale.totalAmount && (
                   <div className="flex justify-between text-slate-500 text-[11px]">
-                    <span>Sous-total Brut :</span>
+                    <span>{t("Sous-total Brut :", "Gross Subtotal:")}</span>
                     <span>{formatMoney(completedSale.sale.subtotalAmount)}</span>
                   </div>
                 )}
 
               {completedSale.sale.discountAmount && completedSale.sale.discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-700 font-bold text-[11px]">
-                  <span>Remise déduite :</span>
+                  <span>{t("Remise déduite :", "Discount deducted:")}</span>
                   <span>- {formatMoney(completedSale.sale.discountAmount)}</span>
                 </div>
               )}
 
               <div className="flex justify-between font-bold text-slate-900 pt-1 border-t border-slate-200">
-                <span>TOTAL NET :</span>
+                <span>{t("TOTAL NET :", "NET TOTAL:")}</span>
                 <span className="text-blue-700">{formatMoney(completedSale.sale.totalAmount)}</span>
               </div>
 
               <div className="flex justify-between text-slate-600 text-[11px]">
-                <span>Montant Réglé :</span>
+                <span>{t("Montant Réglé :", "Amount Paid:")}</span>
                 <span className="font-bold">{formatMoney(completedSale.sale.amountPaid)}</span>
               </div>
 
               {/* Payment Splits Detail */}
               {completedSale.sale.paymentSplits && completedSale.sale.paymentSplits.length > 0 && (
                 <div className="pt-1 border-t border-slate-200 text-[10px] text-slate-600 space-y-0.5">
-                  <span className="font-bold block text-slate-700">Détail des règlements :</span>
+                  <span className="font-bold block text-slate-700">{t("Détail des règlements :", "Payment breakdown:")}</span>
                   {completedSale.sale.paymentSplits.map((split, i) => (
                     <div key={i} className="flex justify-between pl-1">
                       <span>• {split.method} :</span>
@@ -1945,7 +1951,7 @@ function POSPageContent() {
 
               {completedSale.sale.debtAmount > 0 && (
                 <div className="flex justify-between font-bold text-rose-600 pt-1 border-t border-rose-200">
-                  <span>Reste Dû (Dette) :</span>
+                  <span>{t("Reste Dû (Dette) :", "Balance Due (Debt):")}</span>
                   <span>{formatMoney(completedSale.sale.debtAmount)}</span>
                 </div>
               )}
@@ -1959,26 +1965,26 @@ function POSPageContent() {
                 className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Envoyer le reçu sur WhatsApp</span>
+                <span>{t("Envoyer le reçu sur WhatsApp", "Send receipt via WhatsApp")}</span>
               </a>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => handlePrintSaleReceipt(completedSale.sale, completedSale.items)}
                   className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-slate-900/20 cursor-pointer transition-all active:scale-95"
-                  title="Imprimer au format ticket de caisse thermique (58mm / 80mm)"
+                  title={t("Imprimer au format ticket de caisse thermique (58mm / 80mm)", "Print as thermal receipt (58mm / 80mm)")}
                 >
                   <Printer className="w-4 h-4 text-emerald-400" />
-                  <span>Imprimer Ticket</span>
+                  <span>{t("Imprimer Ticket", "Print Receipt")}</span>
                 </button>
 
                 <button
                   onClick={() => handlePrintInvoiceA4(completedSale.sale, completedSale.items)}
                   className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20 cursor-pointer transition-all active:scale-95"
-                  title="Imprimer au format Facture A4 grand format / PDF"
+                  title={t("Imprimer au format Facture A4 grand format / PDF", "Print as A4 Invoice / PDF")}
                 >
                   <FileText className="w-4 h-4 text-blue-200" />
-                  <span>Imprimer A4</span>
+                  <span>{t("Imprimer A4", "Print A4")}</span>
                 </button>
               </div>
 
@@ -1986,7 +1992,7 @@ function POSPageContent() {
                 onClick={() => setCompletedSale(null)}
                 className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold"
               >
-                Passer à la vente suivante
+                {t("Passer à la vente suivante", "Next sale")}
               </button>
             </div>
           </div>
@@ -1997,14 +2003,17 @@ function POSPageContent() {
       <UpgradePromptModal
         isOpen={isUpgradeModalOpen}
         onClose={() => setIsUpgradeModalOpen(false)}
-        title="Quota de 100 Ventes Mensuelles Atteint"
-        description="Vous avez utilisé vos 100 ventes gratuites pour ce mois. Passez au forfait Commerçant Pro pour débloquer les ventes illimitées, la gestion multi-caisses et les relances WhatsApp automatiques."
+        title={t("Quota de 100 Ventes Mensuelles Atteint", "100 Monthly Sales Quota Reached")}
+        description={t(
+          "Vous avez utilisé vos 100 ventes gratuites pour ce mois. Passez au forfait Commerçant Pro pour débloquer les ventes illimitées, la gestion multi-caisses et les relances WhatsApp automatiques.",
+          "You have used your 100 free sales for this month. Upgrade to the Merchant Pro plan to unlock unlimited sales, multi-register management, and automatic WhatsApp reminders."
+        )}
         targetPlan="PRO"
         features={[
-          "Ventes et caisse illimitées (sans quota)",
-          "Gestion des additions, remises et paiements fractionnés",
-          "Relances WhatsApp illimitées avec modèles personnalisés",
-          "Sauvegarde Cloud automatique continue",
+          t("Ventes et caisse illimitées (sans quota)", "Unlimited sales and register (no quota)"),
+          t("Gestion des additions, remises et paiements fractionnés", "Bill management, discounts, and split payments"),
+          t("Relances WhatsApp illimitées avec modèles personnalisés", "Unlimited WhatsApp reminders with custom templates"),
+          t("Sauvegarde Cloud automatique continue", "Continuous automatic Cloud backup"),
         ]}
       />
     </div>
@@ -2012,8 +2021,9 @@ function POSPageContent() {
 }
 
 export default function POSPage() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-slate-500 font-medium">Chargement de la caisse...</div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-slate-500 font-medium">{t("Chargement de la caisse...", "Loading register...")}</div>}>
       <POSPageContent />
     </Suspense>
   );

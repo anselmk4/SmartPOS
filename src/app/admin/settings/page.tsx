@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { adminFetch } from "@/lib/admin/admin-api";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   Settings,
   Database,
@@ -82,6 +83,7 @@ interface SystemStats {
 }
 
 export default function AdminSettingsPage() {
+  const { t } = useLanguage();
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -138,10 +140,10 @@ export default function AdminSettingsPage() {
           setResendFromName(cfg.email?.fromName || "Kuettu Global POS");
         }
       } else {
-        setError(res.error || "Erreur de connexion à la base de données");
+        setError(res.error || t("Erreur de connexion à la base de données", "Database connection error"));
       }
     } catch (err: any) {
-      setError(err.message || "Erreur réseau");
+      setError(err.message || t("Erreur réseau", "Network error"));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -177,13 +179,13 @@ export default function AdminSettingsPage() {
       });
 
       if (res.success) {
-        showToast(res.message || "Paramètres enregistrés avec succès !");
+        showToast(res.message || t("Paramètres enregistrés avec succès !", "Settings saved successfully!"));
         loadStats();
       } else {
-        alert(res.error || "Erreur lors de la sauvegarde");
+        alert(res.error || t("Erreur lors de la sauvegarde", "Error saving settings"));
       }
     } catch (err: any) {
-      alert("Erreur: " + err.message);
+      alert(t("Erreur: ", "Error: ") + err.message);
     } finally {
       setIsSaving(false);
     }
@@ -208,19 +210,19 @@ export default function AdminSettingsPage() {
       if (res.success) {
         setTestFeedback({
           success: true,
-          message: res.message || "E-mail test expédié avec succès via Resend !",
+          message: res.message || t("E-mail test expédié avec succès via Resend !", "Test email sent successfully via Resend!"),
         });
-        showToast("Test d'envoi déclenché avec succès !");
+        showToast(t("Test d'envoi déclenché avec succès !", "Test dispatch triggered!"));
       } else {
         setTestFeedback({
           success: false,
-          message: `Échec d'envoi : ${res.error || "Vérifiez vos paramètres API"}`,
+          message: `${t("Échec d'envoi :", "Send failed:")} ${res.error || t("Vérifiez vos paramètres API", "Check your API settings")}`,
         });
       }
     } catch (err: any) {
       setTestFeedback({
         success: false,
-        message: `Erreur d'envoi : ${err.message}`,
+        message: `${t("Erreur d'envoi :", "Send error:")} ${err.message}`,
       });
     } finally {
       setIsTestingDispatch(false);
@@ -244,12 +246,12 @@ export default function AdminSettingsPage() {
         a.download = `supabase_globalpos_backup_${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
         URL.revokeObjectURL(url);
-        showToast("Sauvegarde intégrale Supabase exportée !");
+        showToast(t("Sauvegarde intégrale Supabase exportée !", "Full Supabase backup exported!"));
       } else {
-        alert(res.error || "Erreur lors de l'exportation");
+        alert(res.error || t("Erreur lors de l'exportation", "Error exporting backup"));
       }
     } catch (err: any) {
-      alert("Erreur lors de l'export: " + err.message);
+      alert(t("Erreur lors de l'export: ", "Export error: ") + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -288,13 +290,16 @@ export default function AdminSettingsPage() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-bold tracking-wide">
               <Settings className="w-3.5 h-3.5" />
-              <span>Console Système Super Admin</span>
+              <span>{t("Console Système Super Admin", "Super Admin System Console")}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Paramètres & Supervision Système
+              {t("Paramètres & Supervision Système", "System Settings & Supervision")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 max-w-2xl leading-relaxed">
-              Configuration de la validation des comptes marchands, passerelle e-mail Resend, SMS Twilio et sauvegardes de données cloud.
+              {t(
+                "Configuration de la validation des comptes marchands, passerelle e-mail Resend, SMS Twilio et sauvegardes de données cloud.",
+                "Configure merchant account verification, Resend email gateway, Twilio SMS, and cloud database backups."
+              )}
             </p>
           </div>
 
@@ -308,7 +313,7 @@ export default function AdminSettingsPage() {
               className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 transition-all border border-slate-700/80 flex items-center gap-2 text-xs font-bold shadow-sm hover:border-slate-600"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-blue-400" : "text-slate-400"}`} />
-              <span>{isRefreshing ? "Actualisation..." : "Actualiser"}</span>
+              <span>{isRefreshing ? t("Actualisation...", "Refreshing...") : t("Actualiser", "Refresh")}</span>
             </button>
           </div>
         </div>
@@ -322,7 +327,7 @@ export default function AdminSettingsPage() {
             <span>{error}</span>
           </div>
           <button onClick={loadStats} className="font-bold underline hover:text-white transition-colors">
-            Réessayer
+            {t("Réessayer", "Retry")}
           </button>
         </div>
       )}
@@ -336,13 +341,16 @@ export default function AdminSettingsPage() {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-xs font-bold tracking-wide">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Protocole d'Activation des Marchands</span>
+              <span>{t("Protocole d'Activation des Marchands", "Merchant Activation Protocol")}</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              Canal de Validation & Notification
+              {t("Canal de Validation & Notification", "Verification & Notification Channel")}
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Sélectionnez la méthode d'authentification pour les nouveaux comptes, mots de passe oubliés et paiements.
+              {t(
+                "Sélectionnez la méthode d'authentification pour les nouveaux comptes, mots de passe oubliés et paiements.",
+                "Select the authentication method for new accounts, password resets, and payment alerts."
+              )}
             </p>
           </div>
 
@@ -354,19 +362,19 @@ export default function AdminSettingsPage() {
                   : "bg-emerald-500/10 text-emerald-300 border-emerald-500/30 shadow-sm shadow-emerald-950/50"
               }`}>
                 <span className={`w-2 h-2 rounded-full ${isSimulationMode ? "bg-amber-400" : "bg-emerald-400 animate-pulse"}`} />
-                <span>{isSimulationMode ? "Mode Simulation (Test local)" : "Resend API Connecté (globalpos.app)"}</span>
+                <span>{isSimulationMode ? t("Mode Simulation (Test local)", "Simulation Mode (Local test)") : t("Resend API Connecté (globalpos.app)", "Resend API Connected (globalpos.app)")}</span>
               </span>
             )}
             {verificationMethod === "SMS" && (
               <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-300 border border-blue-500/30">
                 <span className="w-2 h-2 rounded-full bg-blue-400" />
-                <span>Passerelle Twilio SMS</span>
+                <span>{t("Passerelle Twilio SMS", "Twilio SMS Gateway")}</span>
               </span>
             )}
             {verificationMethod === "DISABLED" && (
               <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
                 <span className="w-2 h-2 rounded-full bg-slate-500" />
-                <span>Activation Directe</span>
+                <span>{t("Activation Directe", "Direct Activation")}</span>
               </span>
             )}
           </div>
@@ -397,24 +405,27 @@ export default function AdminSettingsPage() {
                     ? "bg-blue-500/20 text-blue-300 border-blue-500/30"
                     : "bg-slate-800 text-slate-400 border-slate-700"
                 }`}>
-                  Officiel Resend
+                  {t("Officiel Resend", "Official Resend")}
                 </span>
               </div>
 
               <h3 className="font-extrabold text-white text-base tracking-tight mb-1.5">
-                Validation par E-mail
+                {t("Validation par E-mail", "Email Verification")}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed min-h-[38px]">
-                Envoie un e-mail officiel HTML responsive avec code OTP à 6 chiffres via <b className="text-blue-400">globalpos.app</b>.
+                {t(
+                  <>Envoie un e-mail officiel HTML responsive avec code OTP à 6 chiffres via <b className="text-blue-400">globalpos.app</b>.</>,
+                  <>Sends an official responsive HTML email with a 6-digit OTP code via <b className="text-blue-400">globalpos.app</b>.</>
+                )}
               </p>
 
               <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-400 font-medium">État du canal</span>
+                <span className="text-slate-400 font-medium">{t("État du canal", "Channel status")}</span>
                 <span className={`inline-flex items-center gap-1.5 font-bold ${
                   verificationMethod === "EMAIL" ? "text-blue-400" : "text-slate-500"
                 }`}>
                   <span className={`w-2 h-2 rounded-full ${verificationMethod === "EMAIL" ? "bg-blue-400" : "bg-slate-600"}`} />
-                  {verificationMethod === "EMAIL" ? "Actif & Recommandé" : "Inactif"}
+                  {verificationMethod === "EMAIL" ? t("Actif & Recommandé", "Active & Recommended") : t("Inactif", "Inactive")}
                 </span>
               </div>
             </div>
@@ -441,24 +452,27 @@ export default function AdminSettingsPage() {
                     ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30"
                     : "bg-slate-800 text-slate-400 border-slate-700"
                 }`}>
-                  Passerelle SMS
+                  {t("Passerelle SMS", "SMS Gateway")}
                 </span>
               </div>
 
               <h3 className="font-extrabold text-white text-base tracking-tight mb-1.5">
-                Validation par SMS (Twilio)
+                {t("Validation par SMS (Twilio)", "SMS Verification (Twilio)")}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed min-h-[38px]">
-                Envoie un code OTP par SMS directement sur le numéro de téléphone (+243 RDC).
+                {t(
+                  "Envoie un code OTP par SMS directement sur le numéro de téléphone (+243 RDC).",
+                  "Sends an OTP code via SMS directly to the merchant's phone number (+243 DRC)."
+                )}
               </p>
 
               <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-400 font-medium">État du canal</span>
+                <span className="text-slate-400 font-medium">{t("État du canal", "Channel status")}</span>
                 <span className={`inline-flex items-center gap-1.5 font-bold ${
                   verificationMethod === "SMS" ? "text-indigo-400" : "text-slate-500"
                 }`}>
                   <span className={`w-2 h-2 rounded-full ${verificationMethod === "SMS" ? "bg-indigo-400" : "bg-slate-600"}`} />
-                  {verificationMethod === "SMS" ? "Actif" : "Inactif"}
+                  {verificationMethod === "SMS" ? t("Actif", "Active") : t("Inactif", "Inactive")}
                 </span>
               </div>
             </div>
@@ -485,24 +499,27 @@ export default function AdminSettingsPage() {
                     ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
                     : "bg-slate-800 text-slate-400 border-slate-700"
                 }`}>
-                  Sans Validation
+                  {t("Sans Validation", "No Verification")}
                 </span>
               </div>
 
               <h3 className="font-extrabold text-white text-base tracking-tight mb-1.5">
-                Activation Immédiate
+                {t("Activation Immédiate", "Instant Activation")}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed min-h-[38px]">
-                Aucune confirmation requise : la boutique est activée et accessible immédiatement.
+                {t(
+                  "Aucune confirmation requise : la boutique est activée et accessible immédiatement.",
+                  "No confirmation required: the store is activated and accessible immediately."
+                )}
               </p>
 
               <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-400 font-medium">État du canal</span>
+                <span className="text-slate-400 font-medium">{t("État du canal", "Channel status")}</span>
                 <span className={`inline-flex items-center gap-1.5 font-bold ${
                   verificationMethod === "DISABLED" ? "text-amber-400" : "text-slate-500"
                 }`}>
                   <span className={`w-2 h-2 rounded-full ${verificationMethod === "DISABLED" ? "bg-amber-400" : "bg-slate-600"}`} />
-                  {verificationMethod === "DISABLED" ? "Actif (Accès libre)" : "Inactif"}
+                  {verificationMethod === "DISABLED" ? t("Actif (Accès libre)", "Active (Open access)") : t("Inactif", "Inactive")}
                 </span>
               </div>
             </div>
@@ -518,10 +535,13 @@ export default function AdminSettingsPage() {
                   </div>
                   <div>
                     <h3 className="font-extrabold text-white text-sm">
-                      Configuration de l'Expéditeur Resend (Domaine Vérifié globalpos.app)
+                      {t("Configuration de l'Expéditeur Resend (Domaine Vérifié globalpos.app)", "Resend Sender Configuration (Verified Domain globalpos.app)")}
                     </h3>
                     <p className="text-[11px] text-slate-400">
-                      Les e-mails de validation, réinitialisation de PIN et alertes de paiement sont délivrés via ces identifiants.
+                      {t(
+                        "Les e-mails de validation, réinitialisation de PIN et alertes de paiement sont délivrés via ces identifiants.",
+                        "Verification emails, PIN resets, and payment alerts are delivered using these credentials."
+                      )}
                     </p>
                   </div>
                 </div>
@@ -534,7 +554,7 @@ export default function AdminSettingsPage() {
                     onChange={(e) => setIsSimulationMode(e.target.checked)}
                     className="w-4 h-4 rounded text-blue-600 bg-slate-950 border-slate-700 focus:ring-0 focus:ring-offset-0 cursor-pointer"
                   />
-                  <span className="text-xs font-bold text-slate-300">Mode Simulation (Désactiver en Prod)</span>
+                  <span className="text-xs font-bold text-slate-300">{t("Mode Simulation (Désactiver en Prod)", "Simulation Mode (Disable in Prod)")}</span>
                 </label>
               </div>
 
@@ -543,7 +563,7 @@ export default function AdminSettingsPage() {
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                       <Key className="w-3.5 h-3.5 text-blue-400" />
-                      Clé API Resend (API Key)
+                      {t("Clé API Resend (API Key)", "Resend API Key")}
                     </label>
                     <button
                       type="button"
@@ -551,7 +571,7 @@ export default function AdminSettingsPage() {
                       className="text-[11px] text-slate-400 hover:text-slate-200 flex items-center gap-1"
                     >
                       {showApiKey ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                      <span>{showApiKey ? "Masquer" : "Afficher"}</span>
+                      <span>{showApiKey ? t("Masquer", "Hide") : t("Afficher", "Show")}</span>
                     </button>
                   </div>
                   <input
@@ -561,12 +581,12 @@ export default function AdminSettingsPage() {
                     onChange={(e) => setResendApiKey(e.target.value)}
                     className="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder:text-slate-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all"
                   />
-                  <p className="text-[10px] text-slate-500 mt-1 font-mono">Clé standard Resend commençant par re_</p>
+                  <p className="text-[10px] text-slate-500 mt-1 font-mono">{t("Clé standard Resend commençant par re_", "Standard Resend key starting with re_")}</p>
                 </div>
 
                 <div>
                   <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                    E-mail Expéditeur (From Email)
+                    {t("E-mail Expéditeur (From Email)", "Sender Email (From Email)")}
                   </label>
                   <input
                     type="text"
@@ -575,12 +595,12 @@ export default function AdminSettingsPage() {
                     onChange={(e) => setResendFromEmail(e.target.value)}
                     className="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono placeholder:text-slate-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all"
                   />
-                  <p className="text-[10px] text-slate-500 mt-1">Domaine vérifié : <span className="text-blue-400 font-semibold">globalpos.app</span></p>
+                  <p className="text-[10px] text-slate-500 mt-1">{t("Domaine vérifié :", "Verified domain:")} <span className="text-blue-400 font-semibold">globalpos.app</span></p>
                 </div>
 
                 <div>
                   <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                    Nom Affiché Expéditeur (From Name)
+                    {t("Nom Affiché Expéditeur (From Name)", "Sender Display Name (From Name)")}
                   </label>
                   <input
                     type="text"
@@ -589,7 +609,7 @@ export default function AdminSettingsPage() {
                     onChange={(e) => setResendFromName(e.target.value)}
                     className="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all font-medium"
                   />
-                  <p className="text-[10px] text-slate-500 mt-1">Exemple : Kuettu Global POS</p>
+                  <p className="text-[10px] text-slate-500 mt-1">{t("Exemple : Kuettu Global POS", "Example: Kuettu Global POS")}</p>
                 </div>
               </div>
             </div>
@@ -605,10 +625,10 @@ export default function AdminSettingsPage() {
                   </div>
                   <div>
                     <h3 className="font-extrabold text-white text-sm">
-                      Identifiants API Twilio SMS
+                      {t("Identifiants API Twilio SMS", "Twilio SMS API Credentials")}
                     </h3>
                     <p className="text-[11px] text-slate-400">
-                      Renseignez vos clés API Twilio pour l'envoi de SMS en production.
+                      {t("Renseignez vos clés API Twilio pour l'envoi de SMS en production.", "Enter your Twilio API keys for production SMS delivery.")}
                     </p>
                   </div>
                 </div>
@@ -620,7 +640,7 @@ export default function AdminSettingsPage() {
                     onChange={(e) => setIsSimulationMode(e.target.checked)}
                     className="w-4 h-4 rounded text-indigo-600 bg-slate-950 border-slate-700 focus:ring-0 focus:ring-offset-0 cursor-pointer"
                   />
-                  <span className="text-xs font-bold text-slate-300">Mode Simulation</span>
+                  <span className="text-xs font-bold text-slate-300">{t("Mode Simulation", "Simulation Mode")}</span>
                 </label>
               </div>
 
@@ -653,7 +673,7 @@ export default function AdminSettingsPage() {
 
                 <div>
                   <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                    Numéro Expéditeur (From Phone)
+                    {t("Numéro Expéditeur (From Phone)", "Sender Number (From Phone)")}
                   </label>
                   <input
                     type="text"
@@ -666,7 +686,7 @@ export default function AdminSettingsPage() {
 
                 <div>
                   <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                    Messaging Service SID (Optionnel)
+                    {t("Messaging Service SID (Optionnel)", "Messaging Service SID (Optional)")}
                   </label>
                   <input
                     type="text"
@@ -689,7 +709,7 @@ export default function AdminSettingsPage() {
                 className="py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-xl shadow-blue-600/30 hover:shadow-blue-600/40 transition-all duration-200 flex items-center justify-center gap-2 shrink-0 touch-press"
               >
                 <CheckCircle2 className={`w-4 h-4 ${isSaving ? "animate-spin" : ""}`} />
-                <span>{isSaving ? "Enregistrement en cours..." : "Enregistrer les Paramètres de Validation"}</span>
+                <span>{isSaving ? t("Enregistrement en cours...", "Saving...") : t("Enregistrer les Paramètres de Validation", "Save Verification Settings")}</span>
               </button>
 
               {/* Banc d'Essai Inline */}
@@ -700,15 +720,15 @@ export default function AdminSettingsPage() {
                     onChange={(e: any) => setTestTemplateType(e.target.value)}
                     className="bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white font-semibold focus:outline-none focus:border-blue-500"
                   >
-                    <option value="OTP">OTP Validation Compte</option>
-                    <option value="FORGOT_PIN">PIN Oublié</option>
-                    <option value="PAYMENT">Alerte Paiement & Souscription</option>
+                    <option value="OTP">{t("OTP Validation Compte", "Account Verification OTP")}</option>
+                    <option value="FORGOT_PIN">{t("PIN Oublié", "Forgot PIN")}</option>
+                    <option value="PAYMENT">{t("Alerte Paiement & Souscription", "Payment & Subscription Alert")}</option>
                   </select>
                 )}
 
                 <input
                   type="text"
-                  placeholder={verificationMethod === "EMAIL" ? "destinataire@domaine.com" : "+243 810 000 000"}
+                  placeholder={verificationMethod === "EMAIL" ? "recipient@domain.com" : "+243 810 000 000"}
                   value={verificationMethod === "EMAIL" ? testTargetEmail : testTargetPhone}
                   onChange={(e) =>
                     verificationMethod === "EMAIL"
@@ -725,7 +745,7 @@ export default function AdminSettingsPage() {
                   className="py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700/80 flex items-center gap-1.5 transition-all shrink-0 hover:border-slate-600"
                 >
                   <Send className={`w-3.5 h-3.5 ${isTestingDispatch ? "animate-spin text-blue-400" : "text-slate-300"}`} />
-                  <span>{isTestingDispatch ? "Envoi..." : "Tester l'Envoi"}</span>
+                  <span>{isTestingDispatch ? t("Envoi...", "Sending...") : t("Tester l'Envoi", "Send Test")}</span>
                 </button>
               </div>
             </div>
@@ -760,10 +780,10 @@ export default function AdminSettingsPage() {
             </div>
             <div>
               <h2 className="font-extrabold text-white text-lg tracking-tight">
-                Base de Données Principale (Supabase Cloud PostgreSQL)
+                {t("Base de Données Principale (Supabase Cloud PostgreSQL)", "Primary Database (Supabase Cloud PostgreSQL)")}
               </h2>
               <p className="text-xs text-slate-400">
-                Fournisseur : <b className="text-slate-300">{stats?.database.provider || "Supabase"}</b> • Hôte : <span className="font-mono text-slate-400">{stats?.database.urlHost || "Pooler AWS"}</span>
+                {t("Fournisseur :", "Provider:")} <b className="text-slate-300">{stats?.database.provider || "Supabase"}</b> • {t("Hôte :", "Host:")} <span className="font-mono text-slate-400">{stats?.database.urlHost || "Pooler AWS"}</span>
               </p>
             </div>
           </div>
@@ -775,7 +795,7 @@ export default function AdminSettingsPage() {
                 : "bg-rose-500/10 text-rose-400 border-rose-500/20 shadow-sm shadow-rose-950/40"
             }`}>
               <span className={`w-2 h-2 rounded-full ${stats?.database.connected ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
-              <span>{stats?.database.connected ? "En Ligne & Connecté" : "Hors Ligne"}</span>
+              <span>{stats?.database.connected ? t("En Ligne & Connecté", "Online & Connected") : t("Hors Ligne", "Offline")}</span>
             </span>
 
             {stats?.database.latencyMs !== undefined && (
@@ -789,16 +809,16 @@ export default function AdminSettingsPage() {
         {/* Real Table Counts Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
           {[
-            { label: "Boutiques (tenants)", count: counts.tenants, color: "text-blue-400", icon: StoreIcon },
-            { label: "Points de vente", count: counts.stores, color: "text-indigo-400", icon: Layers },
-            { label: "Utilisateurs", count: counts.users, color: "text-purple-400", icon: Users },
-            { label: "Abonnements", count: counts.subscriptions, color: "text-emerald-400", icon: CreditCard },
-            { label: "Articles Catalogue", count: counts.products, color: "text-amber-400", icon: ShoppingBag },
-            { label: "Clients", count: counts.customers, color: "text-sky-400", icon: UserCheck },
-            { label: "Ventes Encaissées", count: counts.sales, color: "text-emerald-300", icon: Receipt },
-            { label: "Lignes Articles", count: counts.saleItems, color: "text-teal-400", icon: Layers },
-            { label: "Paiements Dettes", count: counts.debtPayments, color: "text-rose-400", icon: Flame },
-            { label: "Codes OTP Émis", count: counts.otpVerifications, color: "text-pink-400", icon: Key },
+            { label: t("Boutiques (tenants)", "Stores (tenants)"), count: counts.tenants, color: "text-blue-400", icon: StoreIcon },
+            { label: t("Points de vente", "POS Locations"), count: counts.stores, color: "text-indigo-400", icon: Layers },
+            { label: t("Utilisateurs", "Users"), count: counts.users, color: "text-purple-400", icon: Users },
+            { label: t("Abonnements", "Subscriptions"), count: counts.subscriptions, color: "text-emerald-400", icon: CreditCard },
+            { label: t("Articles Catalogue", "Catalog Items"), count: counts.products, color: "text-amber-400", icon: ShoppingBag },
+            { label: t("Clients", "Customers"), count: counts.customers, color: "text-sky-400", icon: UserCheck },
+            { label: t("Ventes Encaissées", "Completed Sales"), count: counts.sales, color: "text-emerald-300", icon: Receipt },
+            { label: t("Lignes Articles", "Sale Line Items"), count: counts.saleItems, color: "text-teal-400", icon: Layers },
+            { label: t("Paiements Dettes", "Debt Payments"), count: counts.debtPayments, color: "text-rose-400", icon: Flame },
+            { label: t("Codes OTP Émis", "OTP Codes Issued"), count: counts.otpVerifications, color: "text-pink-400", icon: Key },
           ].map((item, idx) => {
             const Icon = item.icon;
             return (
@@ -827,13 +847,16 @@ export default function AdminSettingsPage() {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold tracking-wide">
               <HardDrive className="w-3.5 h-3.5" />
-              <span>Snapshot Cloud Sécurisé</span>
+              <span>{t("Snapshot Cloud Sécurisé", "Secure Cloud Snapshot")}</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              Sauvegarde Complète Supabase (JSON)
+              {t("Sauvegarde Complète Supabase (JSON)", "Full Supabase Backup (JSON)")}
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 max-w-2xl leading-relaxed">
-              Exportez instantanément une archive JSON chiffrée de toutes les tables réelles de Supabase (boutiques, utilisateurs, produits, ventes, abonnements, vérifications).
+              {t(
+                "Exportez instantanément une archive JSON chiffrée de toutes les tables réelles de Supabase (boutiques, utilisateurs, produits, ventes, abonnements, vérifications).",
+                "Instantly export a JSON archive of all live Supabase tables (stores, users, products, sales, subscriptions, verifications)."
+              )}
             </p>
           </div>
 
@@ -843,7 +866,7 @@ export default function AdminSettingsPage() {
             className="py-3.5 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2.5 shadow-xl shadow-indigo-600/30 transition-all touch-press shrink-0 hover:shadow-indigo-600/40"
           >
             <Download className={`w-4 h-4 ${isExporting ? "animate-bounce" : ""}`} />
-            <span>{isExporting ? "Génération de l'archive..." : "Exporter Sauvegarde Supabase"}</span>
+            <span>{isExporting ? t("Génération de l'archive...", "Generating archive...") : t("Exporter Sauvegarde Supabase", "Export Supabase Backup")}</span>
           </button>
         </div>
       </div>

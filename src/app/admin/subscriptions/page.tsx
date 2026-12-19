@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { adminFetch } from "@/lib/admin/admin-api";
 import { PaginationControl } from "@/components/shared/pagination-control";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { SubscriptionPlan, PaymentMethod } from "@/lib/shared/types";
 import {
   CreditCard,
@@ -53,6 +54,7 @@ interface TenantItem {
 }
 
 export default function AdminSubscriptionsPage() {
+  const { t, lang } = useLanguage();
   const [subscriptions, setSubscriptions] = useState<SubscriptionWithTenant[]>([]);
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [totalCollected, setTotalCollected] = useState(0);
@@ -105,10 +107,10 @@ export default function AdminSubscriptionsPage() {
         setMrrTotal(res.data.mrrTotal || 0);
         setError(null);
       } else {
-        setError(res.error || "Erreur lors du chargement des abonnements");
+        setError(res.error || t("Erreur lors du chargement des abonnements", "Error loading subscriptions"));
       }
     } catch (err: any) {
-      setError(err.message || "Erreur réseau");
+      setError(err.message || t("Erreur réseau", "Network error"));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -164,10 +166,10 @@ export default function AdminSubscriptionsPage() {
 
     if (res.success) {
       setIsManualSubModalOpen(false);
-      showToast(res.message || "Paiement et facture d'abonnement enregistrés avec succès.");
+      showToast(res.message || t("Paiement et facture d'abonnement enregistrés avec succès.", "Subscription payment and invoice recorded."));
       loadData();
     } else {
-      alert(res.error || "Erreur lors de l'enregistrement du paiement");
+      alert(res.error || t("Erreur lors de l'enregistrement du paiement", "Error saving payment"));
     }
   };
 
@@ -186,13 +188,13 @@ export default function AdminSubscriptionsPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-bold mb-2">
             <Database className="w-3.5 h-3.5" />
-            <span>Table `subscriptions` Supabase PostgreSQL</span>
+            <span>{t("Table `subscriptions` Supabase PostgreSQL", "Supabase PostgreSQL `subscriptions` Table")}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-white">
-            Abonnements & Paiements SaaS ({subscriptions.length})
+            {t("Abonnements & Paiements SaaS", "Subscriptions & SaaS Payments")} ({subscriptions.length})
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Suivi des transactions Mobile Money et reconductions des abonnements des boutiques.
+            {t("Suivi des transactions Mobile Money et reconductions des abonnements des boutiques.", "Track Mobile Money transactions and store subscription renewals.")}
           </p>
         </div>
 
@@ -204,7 +206,7 @@ export default function AdminSubscriptionsPage() {
             }}
             disabled={isRefreshing}
             className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors border border-slate-700"
-            title="Rafraîchir les données"
+            title={t("Rafraîchir les données", "Refresh data")}
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-blue-400" : ""}`} />
           </button>
@@ -214,7 +216,7 @@ export default function AdminSubscriptionsPage() {
             className="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-blue-600/30 transition-all touch-press"
           >
             <Plus className="w-4 h-4" />
-            <span>Saisie Manuelle Paiement</span>
+            <span>{t("Saisie Manuelle Paiement", "Manual Payment Entry")}</span>
           </button>
         </div>
       </div>
@@ -224,12 +226,12 @@ export default function AdminSubscriptionsPage() {
         <div className="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Revenus Récurrents Mensuels (MRR)
+              {t("Revenus Récurrents Mensuels (MRR)", "Monthly Recurring Revenue (MRR)")}
             </span>
             <div className="text-2xl font-black text-emerald-400 mt-1">
               {formatMoney(mrrTotal)}
             </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Calculé sur le parc actif Supabase</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">{t("Calculé sur le parc actif Supabase", "Calculated on active Supabase accounts")}</p>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
             <TrendingUp className="w-6 h-6" />
@@ -239,13 +241,13 @@ export default function AdminSubscriptionsPage() {
         <div className="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Total Encaissé Abonnements
+              {t("Total Encaissé Abonnements", "Total Subscription Revenue")}
             </span>
             <div className="text-2xl font-black text-white mt-1">
               {formatMoney(totalCollected)}
             </div>
             <p className="text-[10px] text-slate-400 mt-0.5">
-              Cumul des {subscriptions.length} transactions enregistrées
+              {t(`Cumul des ${subscriptions.length} transactions enregistrées`, `Sum of ${subscriptions.length} recorded transactions`)}
             </p>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
@@ -256,7 +258,7 @@ export default function AdminSubscriptionsPage() {
 
       {/* Filters Bar */}
       <div className="bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <span className="text-xs font-bold text-slate-400">Filtrer l'historique :</span>
+        <span className="text-xs font-bold text-slate-400">{t("Filtrer l'historique :", "Filter history:")}</span>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           {/* Operator Filter */}
@@ -265,12 +267,12 @@ export default function AdminSubscriptionsPage() {
             onChange={(e) => setOperatorFilter(e.target.value)}
             className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">Tous les Modes de Paiement</option>
+            <option value="ALL">{t("Tous les Modes de Paiement", "All Payment Methods")}</option>
             <option value="MPESA">Vodacom M-Pesa</option>
             <option value="AIRTEL_MONEY">Airtel Money</option>
             <option value="ORANGE_MONEY">Orange Money</option>
             <option value="AFRIMONEY">Afrimoney</option>
-            <option value="CASH">Espèces</option>
+            <option value="CASH">{t("Espèces", "Cash")}</option>
           </select>
 
           {/* Plan Filter */}
@@ -279,7 +281,7 @@ export default function AdminSubscriptionsPage() {
             onChange={(e) => setPlanFilter(e.target.value)}
             className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">Tous les Plans</option>
+            <option value="ALL">{t("Tous les Plans", "All Plans")}</option>
             <option value="FREE">FREE</option>
             <option value="BASIC">BASIC</option>
             <option value="PRO">PRO</option>
@@ -292,7 +294,7 @@ export default function AdminSubscriptionsPage() {
       {isLoading && (
         <div className="text-center py-12">
           <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs text-slate-400 font-mono">Chargement des abonnements depuis Supabase...</p>
+          <p className="text-xs text-slate-400 font-mono">{t("Chargement des abonnements depuis Supabase...", "Loading subscriptions from Supabase...")}</p>
         </div>
       )}
 
@@ -304,7 +306,7 @@ export default function AdminSubscriptionsPage() {
             <span>{error}</span>
           </div>
           <button onClick={loadData} className="font-bold underline hover:text-white">
-            Réessayer
+            {t("Réessayer", "Retry")}
           </button>
         </div>
       )}
@@ -316,19 +318,19 @@ export default function AdminSubscriptionsPage() {
             <table className="w-full text-left text-xs text-slate-300">
               <thead className="bg-slate-800/80 text-[11px] uppercase font-bold text-slate-400 border-b border-slate-700/60">
                 <tr>
-                  <th className="px-4 py-3.5">Boutique</th>
-                  <th className="px-4 py-3.5">Forfait</th>
-                  <th className="px-4 py-3.5">Montant Encaissé</th>
-                  <th className="px-4 py-3.5">Canal & Référence</th>
-                  <th className="px-4 py-3.5">Période Couverte</th>
-                  <th className="px-4 py-3.5 text-right">Statut</th>
+                  <th className="px-4 py-3.5">{t("Boutique", "Store")}</th>
+                  <th className="px-4 py-3.5">{t("Forfait", "Plan")}</th>
+                  <th className="px-4 py-3.5">{t("Montant Encaissé", "Amount Collected")}</th>
+                  <th className="px-4 py-3.5">{t("Canal & Référence", "Channel & Reference")}</th>
+                  <th className="px-4 py-3.5">{t("Période Couverte", "Covered Period")}</th>
+                  <th className="px-4 py-3.5 text-right">{t("Statut", "Status")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-sans">
                 {filteredSubscriptions.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-8 text-slate-500">
-                      Aucune transaction d'abonnement trouvée.
+                      {t("Aucune transaction d'abonnement trouvée.", "No subscription transactions found.")}
                     </td>
                   </tr>
                 ) : (
@@ -336,7 +338,7 @@ export default function AdminSubscriptionsPage() {
                     <tr key={s.id} className="hover:bg-slate-800/30 transition-colors">
                       <td className="px-4 py-3.5">
                         <div className="font-bold text-white text-sm">
-                          {s.tenant?.name || "Boutique"}
+                          {s.tenant?.name || t("Boutique", "Store")}
                         </div>
                         <div className="text-[10px] text-slate-400 font-mono">
                           {s.tenantId}
@@ -372,17 +374,17 @@ export default function AdminSubscriptionsPage() {
 
                       <td className="px-4 py-3.5">
                         <div className="text-[11px] text-slate-300">
-                          Du {new Date(s.periodStart).toLocaleDateString("fr-FR")} au{" "}
-                          {new Date(s.periodEnd).toLocaleDateString("fr-FR")}
+                          {t("Du", "From")} {new Date(s.periodStart).toLocaleDateString(lang === "en" ? "en-US" : "fr-FR")} {t("au", "to")}{" "}
+                          {new Date(s.periodEnd).toLocaleDateString(lang === "en" ? "en-US" : "fr-FR")}
                         </div>
                         <div className="text-[10px] text-slate-500">
-                          Enregistré le {new Date(s.createdAt).toLocaleDateString("fr-FR")}
+                          {t("Enregistré le", "Recorded on")} {new Date(s.createdAt).toLocaleDateString(lang === "en" ? "en-US" : "fr-FR")}
                         </div>
                       </td>
 
                       <td className="px-4 py-3.5 text-right">
                         <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400">
-                          {s.paymentStatus === "ACTIVE" ? "Validé" : s.paymentStatus}
+                          {s.paymentStatus === "ACTIVE" ? t("Validé", "Confirmed") : s.paymentStatus}
                         </span>
                       </td>
                     </tr>
@@ -408,8 +410,8 @@ export default function AdminSubscriptionsPage() {
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
-                <h3 className="font-bold text-white text-base">Enregistrer un Paiement SaaS & Facture</h3>
-                <p className="text-xs text-slate-400">Attribution manuelle hors PawaPay</p>
+                <h3 className="font-bold text-white text-base">{t("Enregistrer un Paiement SaaS & Facture", "Record SaaS Payment & Invoice")}</h3>
+                <p className="text-xs text-slate-400">{t("Attribution manuelle hors PawaPay", "Manual grant outside PawaPay")}</p>
               </div>
               <button
                 onClick={() => setIsManualSubModalOpen(false)}
@@ -421,16 +423,16 @@ export default function AdminSubscriptionsPage() {
 
             <form onSubmit={handleManualSubSubmit} className="space-y-3.5">
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Boutique Bénéficiaire *</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Boutique Bénéficiaire *", "Recipient Store *")}</label>
                 <select
                   required
                   value={subTenantId}
                   onChange={(e) => setSubTenantId(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                 >
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.plan})
+                  {tenants.map((ten) => (
+                    <option key={ten.id} value={ten.id}>
+                      {ten.name} ({ten.plan})
                     </option>
                   ))}
                 </select>
@@ -450,7 +452,7 @@ export default function AdminSubscriptionsPage() {
                       : "bg-slate-800/60 border-slate-700 text-slate-400"
                   }`}
                 >
-                  Payant (Perçu)
+                  {t("Payant (Perçu)", "Paid (Collected)")}
                 </button>
                 <button
                   type="button"
@@ -464,13 +466,13 @@ export default function AdminSubscriptionsPage() {
                       : "bg-slate-800/60 border-slate-700 text-slate-400"
                   }`}
                 >
-                  Offert / Gratuit
+                  {t("Offert / Gratuit", "Complimentary / Free")}
                 </button>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Plan</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Plan", "Plan")}</label>
                   <select
                     value={subPlan}
                     onChange={(e) => {
@@ -490,7 +492,7 @@ export default function AdminSubscriptionsPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Durée (Mois)</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Durée (Mois)", "Duration (Months)")}</label>
                   <select
                     value={subMonths}
                     onChange={(e) => {
@@ -503,11 +505,11 @@ export default function AdminSubscriptionsPage() {
                     }}
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   >
-                    <option value={1}>1 mois (30j)</option>
-                    <option value={2}>2 mois (60j)</option>
-                    <option value={3}>3 mois (1 trimestre)</option>
-                    <option value={6}>6 mois (Semestre)</option>
-                    <option value={12}>12 mois (1 an)</option>
+                    <option value={1}>{t("1 mois (30j)", "1 month (30d)")}</option>
+                    <option value={2}>{t("2 mois (60j)", "2 months (60d)")}</option>
+                    <option value={3}>{t("3 mois (1 trimestre)", "3 months (Quarter)")}</option>
+                    <option value={6}>{t("6 mois (Semestre)", "6 months (Half-year)")}</option>
+                    <option value={12}>{t("12 mois (1 an)", "12 months (1 year)")}</option>
                   </select>
                 </div>
               </div>
@@ -515,7 +517,7 @@ export default function AdminSubscriptionsPage() {
               {!isFreeSub && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-300 block mb-1">Montant Perçu (CDF)</label>
+                    <label className="text-xs font-bold text-slate-300 block mb-1">{t("Montant Perçu (CDF)", "Amount Collected (CDF)")}</label>
                     <input
                       type="number"
                       required
@@ -526,19 +528,19 @@ export default function AdminSubscriptionsPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-300 block mb-1">Mode de Règlement</label>
+                    <label className="text-xs font-bold text-slate-300 block mb-1">{t("Mode de Règlement", "Payment Method")}</label>
                     <select
                       value={subMethod}
                       onChange={(e) => setSubMethod(e.target.value as PaymentMethod)}
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                     >
-                      <option value="CASH">Espèces / Cash Direct</option>
+                      <option value="CASH">{t("Espèces / Cash Direct", "Cash Direct")}</option>
                       <option value="MPESA">Vodacom M-Pesa Direct</option>
                       <option value="AIRTEL_MONEY">Airtel Money Direct</option>
                       <option value="ORANGE_MONEY">Orange Money Direct</option>
                       <option value="AFRIMONEY">Afrimoney</option>
                       <option value="WAVE">Wave Direct</option>
-                      <option value="CARD">Virement / Carte</option>
+                      <option value="CARD">{t("Virement / Carte", "Bank Transfer / Card")}</option>
                     </select>
                   </div>
                 </div>
@@ -546,11 +548,11 @@ export default function AdminSubscriptionsPage() {
 
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">
-                  Référence Reçu / Transaction (Optionnel)
+                  {t("Référence Reçu / Transaction (Optionnel)", "Receipt / Transaction Reference (Optional)")}
                 </label>
                 <input
                   type="text"
-                  placeholder="Laisser vide pour générer FAC-SUB-..."
+                  placeholder={t("Laisser vide pour générer FAC-SUB-...", "Leave empty to auto-generate FAC-SUB-...")}
                   value={subTxId}
                   onChange={(e) => setSubTxId(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -563,14 +565,14 @@ export default function AdminSubscriptionsPage() {
                   onClick={() => setIsManualSubModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow-lg flex items-center gap-2"
                 >
-                  {isSubmitting ? "Enregistrement..." : "Valider & Générer Facture"}
+                  {isSubmitting ? t("Enregistrement...", "Saving...") : t("Valider & Générer Facture", "Confirm & Generate Invoice")}
                 </button>
               </div>
             </form>

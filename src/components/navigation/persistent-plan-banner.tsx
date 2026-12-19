@@ -8,6 +8,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db/dexie-db";
 import { getTenantTrialInfo } from "@/lib/constants/plans";
 import { PawaPayModal } from "@/components/billing/pawapay-modal";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   AlertTriangle,
   Clock,
@@ -20,6 +21,7 @@ import {
 export function PersistentPlanBanner() {
   const pathname = usePathname();
   const { tenant, isAuthenticated, updateTenantPlan } = useAuth();
+  const { t, isEn } = useLanguage();
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   // Check if active subscription exists in Dexie
@@ -79,16 +81,19 @@ export function PersistentPlanBanner() {
               <div className="min-w-0">
                 <div className="font-black text-xs sm:text-sm tracking-tight flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
                   <span className="bg-white/20 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
-                    Paiement Exigé
+                    {t("Paiement Exigé", "Payment Required")}
                   </span>
                   <span>
                     {isTrialExpired
-                      ? "Votre essai gratuit de 7 jours est terminé."
-                      : "Paiement de votre abonnement en attente."}
+                      ? t("Votre essai gratuit de 7 jours est terminé.", "Your 7-day free trial has ended.")
+                      : t("Paiement de votre abonnement en attente.", "Your subscription payment is pending.")}
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-rose-100 font-medium truncate sm:whitespace-normal">
-                  L&apos;accès à la caisse tactile et aux fonctionnalités de gestion est suspendu tant que le paiement n&apos;est pas effectué.
+                  {t(
+                    "L'accès à la caisse tactile et aux fonctionnalités de gestion est suspendu tant que le paiement n'est pas effectué.",
+                    "Access to the touch POS and management features is paused until payment is completed."
+                  )}
                 </p>
               </div>
             </div>
@@ -100,7 +105,7 @@ export function PersistentPlanBanner() {
                 className="w-full sm:w-auto px-4 py-2 rounded-xl bg-white text-rose-950 hover:bg-rose-50 font-black text-xs shadow-md transition-all touch-press flex items-center justify-center gap-1.5"
               >
                 <Smartphone className="w-3.5 h-3.5 text-rose-600" />
-                <span>Payer mon forfait maintenant</span>
+                <span>{t("Payer mon forfait maintenant", "Pay my plan now")}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
@@ -109,7 +114,7 @@ export function PersistentPlanBanner() {
                   href="/billing"
                   className="hidden md:inline-flex px-3 py-2 rounded-xl bg-black/20 hover:bg-black/30 text-white font-bold text-xs transition-colors"
                 >
-                  Voir les forfaits
+                  {t("Voir les forfaits", "View plans")}
                 </Link>
               )}
             </div>
@@ -154,16 +159,23 @@ export function PersistentPlanBanner() {
             </div>
             <div className="min-w-0">
               <span className="font-bold text-xs block sm:inline">
-                Essai Gratuit :{" "}
+                {t("Essai Gratuit :", "Free Trial:")}{" "}
                 <b className="underline decoration-amber-400">
                   {daysRemaining > 0
-                    ? `il vous reste ${daysRemaining} jour${daysRemaining > 1 ? "s" : ""}`
+                    ? isEn
+                      ? `${daysRemaining} day${daysRemaining > 1 ? "s" : ""} remaining`
+                      : `il vous reste ${daysRemaining} jour${daysRemaining > 1 ? "s" : ""}`
+                    : isEn
+                    ? `${hoursRemaining} hour${hoursRemaining > 1 ? "s" : ""} remaining`
                     : `il vous reste ${hoursRemaining} heure${hoursRemaining > 1 ? "s" : ""}`}
                 </b>{" "}
-                (expire le {formattedExpiry}).
+                ({t("expire le", "expires on")} {formattedExpiry}).
               </span>
               <span className="text-[11px] text-slate-300 sm:ml-1 hidden md:inline">
-                Activez votre forfait dès aujourd&apos;hui pour ne pas risquer de bloquer vos encaissements.
+                {t(
+                  "Activez votre forfait dès aujourd'hui pour ne pas risquer de bloquer vos encaissements.",
+                  "Activate your plan today to avoid any interruption to your sales."
+                )}
               </span>
             </div>
           </div>
@@ -177,7 +189,7 @@ export function PersistentPlanBanner() {
                   : "bg-blue-600 hover:bg-blue-500 text-white shadow-blue-600/30"
               }`}
             >
-              <span>Choisir un forfait</span>
+              <span>{t("Choisir un forfait", "Choose a plan")}</span>
               <ArrowRight className="w-3 h-3" />
             </Link>
           </div>

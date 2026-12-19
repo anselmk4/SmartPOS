@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useSync } from "@/lib/sync/sync-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { AffiliateDashboardData, AffiliateTier, RewardType } from "@/lib/types/affiliate";
 import { AFFILIATE_TIERS } from "@/lib/types/affiliate";
 import {
@@ -33,6 +34,7 @@ import {
 export default function AffiliatePage() {
   const { tenant, user, isOwner, isManager } = useAuth();
   const { rawCurrency } = useSync();
+  const { t, isEn } = useLanguage();
 
   const [dashboardData, setDashboardData] = useState<AffiliateDashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -84,7 +86,9 @@ export default function AffiliatePage() {
   };
 
   const handleShareWhatsApp = (url: string, code: string) => {
-    const text = `Salut ! Rejoins GlobalPOS pour gérer facilement ton commerce et tes stocks : ${url} (Utilise mon code de parrainage: ${code} pour obtenir 15 jours offerts !)`;
+    const text = isEn
+      ? `Hi! Join GlobalPOS to easily manage your business and inventory: ${url} (Use my referral code: ${code} to get 15 free days!)`
+      : `Salut ! Rejoins GlobalPOS pour gérer facilement ton commerce et tes stocks : ${url} (Utilise mon code de parrainage: ${code} pour obtenir 15 jours offerts !)`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   };
 
@@ -111,10 +115,10 @@ export default function AffiliatePage() {
         setActionFeedback({ message: json.message, type: "success" });
         await fetchAffiliateData();
       } else {
-        setActionFeedback({ message: json.error || "Impossible d'appliquer le mois gratuit.", type: "error" });
+        setActionFeedback({ message: json.error || t("Impossible d'appliquer le mois gratuit.", "Unable to apply the free month."), type: "error" });
       }
     } catch (err: any) {
-      setActionFeedback({ message: err.message || "Erreur de connexion.", type: "error" });
+      setActionFeedback({ message: err.message || t("Erreur de connexion.", "Connection error."), type: "error" });
     } finally {
       setClaimLoadingId(null);
     }
@@ -174,7 +178,7 @@ export default function AffiliatePage() {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-500">
         <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-sm font-semibold">Chargement de votre Espace Partenaire & Récompenses...</p>
+        <p className="text-sm font-semibold">{t("Chargement de votre Espace Partenaire & Récompenses...", "Loading your Partner & Rewards Space...")}</p>
       </div>
     );
   }
@@ -190,15 +194,31 @@ export default function AffiliatePage() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-bold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-              <span>Programme Partenaire & Affiliation Gamifié</span>
+              <span>{t("Programme Partenaire & Affiliation Gamifié", "Gamified Partner & Affiliate Program")}</span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Parrainez des Commerces, Débloquez des <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400">Mois Gratuits</span>
+              {isEn ? (
+                <>
+                  Refer Businesses, Unlock <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400">Free Months</span>
+                </>
+              ) : (
+                <>
+                  Parrainez des Commerces, Débloquez des <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400">Mois Gratuits</span>
+                </>
+              )}
             </h1>
 
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Invitez d&apos;autres commerçants à utiliser <b>GlobalPOS</b>. Chaque abonnement actif vous fait progresser vers l&apos;autofinancement total de votre logiciel et des commissions Mobile Money !
+              {isEn ? (
+                <>
+                  Invite other merchants to use <b>GlobalPOS</b>. Each active subscription moves you closer to fully self-funding your software and earning Mobile Money commissions!
+                </>
+              ) : (
+                <>
+                  Invitez d&apos;autres commerçants à utiliser <b>GlobalPOS</b>. Chaque abonnement actif vous fait progresser vers l&apos;autofinancement total de votre logiciel et des commissions Mobile Money !
+                </>
+              )}
             </p>
           </div>
 
@@ -212,7 +232,7 @@ export default function AffiliatePage() {
             className="self-start md:self-center inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition-all backdrop-blur-md shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>Actualiser</span>
+            <span>{t("Actualiser", "Refresh")}</span>
           </button>
         </div>
 
@@ -222,7 +242,7 @@ export default function AffiliatePage() {
           <div className="lg:col-span-8 bg-black/40 border border-white/15 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 backdrop-blur-md">
             <div className="min-w-0 flex-1">
               <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
-                Votre Lien d&apos;Affiliation Unique
+                {t("Votre Lien d'Affiliation Unique", "Your Unique Affiliate Link")}
               </span>
               <p className="font-mono text-xs sm:text-sm text-blue-200 truncate select-all font-semibold">
                 {safeReferralUrl}
@@ -235,13 +255,13 @@ export default function AffiliatePage() {
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md shadow-blue-600/30 transition-all cursor-pointer"
               >
                 {copiedLink ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedLink ? "Copié !" : "Copier"}</span>
+                <span>{copiedLink ? t("Copié !", "Copied!") : t("Copier", "Copy")}</span>
               </button>
 
               <button
                 onClick={() => handleShareWhatsApp(safeReferralUrl, safeReferralCode)}
                 className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/30 transition-all cursor-pointer"
-                title="Partager sur WhatsApp"
+                title={t("Partager sur WhatsApp", "Share on WhatsApp")}
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">WhatsApp</span>
@@ -253,7 +273,7 @@ export default function AffiliatePage() {
           <div className="lg:col-span-4 bg-white/5 border border-white/10 rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-3">
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                Code Partenaire
+                {t("Code Partenaire", "Partner Code")}
               </span>
               <span className="font-mono text-base font-black text-amber-300 tracking-wider">
                 {safeReferralCode}
@@ -263,7 +283,7 @@ export default function AffiliatePage() {
             <button
               onClick={() => handleCopy(safeReferralCode, "code")}
               className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-bold transition-all cursor-pointer"
-              title="Copier le code seul"
+              title={t("Copier le code seul", "Copy code only")}
             >
               {copiedCode ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
             </button>
@@ -292,7 +312,7 @@ export default function AffiliatePage() {
             onClick={() => setActionFeedback(null)}
             className="text-xs font-bold underline hover:opacity-80"
           >
-            Fermer
+            {t("Fermer", "Close")}
           </button>
         </div>
       )}
@@ -302,7 +322,7 @@ export default function AffiliatePage() {
         {/* Metric 1: Filleuls Actifs */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Filleuls Actifs</span>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t("Filleuls Actifs", "Active Referrals")}</span>
             <div className="w-9 h-9 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
               <Users className="w-4 h-4" />
             </div>
@@ -310,7 +330,9 @@ export default function AffiliatePage() {
           <div>
             <div className="text-3xl font-black text-slate-900">{activeCount}</div>
             <span className="text-[11px] text-slate-500 font-medium">
-              Sur {profile?.totalReferralsCount || 0} inscriptions enregistrées
+              {isEn
+                ? `Out of ${profile?.totalReferralsCount || 0} registered signups`
+                : `Sur ${profile?.totalReferralsCount || 0} inscriptions enregistrées`}
             </span>
           </div>
         </div>
@@ -318,7 +340,7 @@ export default function AffiliatePage() {
         {/* Metric 2: Palier Actuel */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Niveau Atteint</span>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t("Niveau Atteint", "Current Tier")}</span>
             <div className="w-9 h-9 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
               <Crown className="w-4 h-4" />
             </div>
@@ -339,7 +361,7 @@ export default function AffiliatePage() {
         {/* Metric 3: Mois Gratuits Gagnés */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Mois Gratuits</span>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t("Mois Gratuits", "Free Months")}</span>
             <div className="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
               <Gift className="w-4 h-4" />
             </div>
@@ -347,10 +369,14 @@ export default function AffiliatePage() {
           <div>
             <div className="text-3xl font-black text-slate-900">
               {profile?.freeMonthsEarned || 0}{" "}
-              <span className="text-sm font-semibold text-slate-500">mois</span>
+              <span className="text-sm font-semibold text-slate-500">{t("mois", "months")}</span>
             </div>
             <span className="text-[11px] text-emerald-600 font-bold">
-              {profile?.freeMonthsAvailable ? `${profile.freeMonthsAvailable} disponible(s) à activer` : "Tous appliqués sur votre compte"}
+              {profile?.freeMonthsAvailable
+                ? isEn
+                  ? `${profile.freeMonthsAvailable} available to activate`
+                  : `${profile.freeMonthsAvailable} disponible(s) à activer`
+                : t("Tous appliqués sur votre compte", "All applied to your account")}
             </span>
           </div>
         </div>
@@ -358,18 +384,20 @@ export default function AffiliatePage() {
         {/* Metric 4: Commissions Cash / Payouts */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Commissions Cash</span>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t("Commissions Cash", "Cash Commissions")}</span>
             <div className="w-9 h-9 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
           <div>
             <div className="text-3xl font-black text-slate-900">
-              {profile?.totalCashEarned?.toLocaleString("fr-FR") || 0}{" "}
+              {profile?.totalCashEarned?.toLocaleString(isEn ? "en-US" : "fr-FR") || 0}{" "}
               <span className="text-sm font-semibold text-slate-500">{rawCurrency || "USD"}</span>
             </div>
             <span className="text-[11px] text-slate-500 font-medium">
-              {currentTier === "PLATINUM" ? "10% PawaPay actif sur plan PRO" : "10% Cash débloqué dès 41 filleuls (Platine VIP)"}
+              {currentTier === "PLATINUM"
+                ? t("10% PawaPay actif sur plan PRO", "10% PawaPay active on PRO plan")
+                : t("10% Cash débloqué dès 41 filleuls (Platine VIP)", "10% Cash unlocked at 41 referrals (Platinum VIP)")}
             </span>
           </div>
         </div>
@@ -381,13 +409,21 @@ export default function AffiliatePage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-blue-200">
-                Progression du Palier
+                {t("Progression du Palier", "Tier Progress")}
               </span>
               <h2 className="text-xl sm:text-2xl font-black">
                 {nextTier ? (
-                  <>
-                    Plus que <span className="text-amber-300 font-black">{neededForNext} filleul{neededForNext > 1 ? "s" : ""} actif{neededForNext > 1 ? "s" : ""}</span> pour passer à l&apos;Étage {nextTier.displayName} !
-                  </>
+                  isEn ? (
+                    <>
+                      Only <span className="text-amber-300 font-black">{neededForNext} active referral{neededForNext > 1 ? "s" : ""}</span> left to reach {nextTier.displayName}!
+                    </>
+                  ) : (
+                    <>
+                      Plus que <span className="text-amber-300 font-black">{neededForNext} filleul{neededForNext > 1 ? "s" : ""} actif{neededForNext > 1 ? "s" : ""}</span> pour passer à l&apos;Étage {nextTier.displayName} !
+                    </>
+                  )
+                ) : isEn ? (
+                  <>Congratulations! You reached the maximum <span className="text-amber-300">Platinum VIP</span> tier 💎</>
                 ) : (
                   <>Félicitations ! Vous avez atteint le niveau maximum <span className="text-amber-300">Platine VIP</span> 💎</>
                 )}
@@ -396,7 +432,7 @@ export default function AffiliatePage() {
 
             {nextTier && (
               <div className="px-3.5 py-1.5 rounded-2xl bg-white/10 border border-white/20 text-xs font-bold text-white self-start sm:self-center">
-                Prochain Bonus : {nextTier.freeMonthsDescription}
+                {t("Prochain Bonus :", "Next Bonus:")} {nextTier.freeMonthsDescription}
               </div>
             )}
           </div>
@@ -411,9 +447,9 @@ export default function AffiliatePage() {
             </div>
 
             <div className="flex justify-between text-[11px] font-bold text-blue-100 px-1">
-              <span>Niveau {tierConfig.displayName} ({activeCount} actifs)</span>
-              <span>{progressPercent}% complété</span>
-              {nextTier && <span>Objectif {nextTier.displayName} ({nextTier.minActiveReferrals} actifs)</span>}
+              <span>{t("Niveau", "Tier")} {tierConfig.displayName} ({activeCount} {t("actifs", "active")})</span>
+              <span>{progressPercent}% {t("complété", "complete")}</span>
+              {nextTier && <span>{t("Objectif", "Goal")} {nextTier.displayName} ({nextTier.minActiveReferrals} {t("actifs", "active")})</span>}
             </div>
           </div>
         </div>
@@ -423,8 +459,8 @@ export default function AffiliatePage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-black text-slate-900">Les 4 Paliers de Gamification</h3>
-            <p className="text-xs text-slate-500">Débloquez des avantages croissants selon vos performances de parrainage</p>
+            <h3 className="text-lg font-black text-slate-900">{t("Les 4 Paliers de Gamification", "The 4 Gamification Tiers")}</h3>
+            <p className="text-xs text-slate-500">{t("Débloquez des avantages croissants selon vos performances de parrainage", "Unlock growing rewards based on your referral performance")}</p>
           </div>
         </div>
 
@@ -447,7 +483,7 @@ export default function AffiliatePage() {
                 {/* Header Tag */}
                 {isCurrent && (
                   <div className="absolute top-0 right-0 bg-blue-600 text-white text-[9px] font-black uppercase px-3 py-1 rounded-bl-2xl">
-                    Votre Niveau Actuel
+                    {t("Votre Niveau Actuel", "Your Current Tier")}
                   </div>
                 )}
 
@@ -469,7 +505,7 @@ export default function AffiliatePage() {
                       <h4 className="font-black text-slate-900 text-base">{tier.displayName}</h4>
                       <span className="text-[11px] font-bold text-slate-500">
                         {tier.minActiveReferrals}
-                        {tier.maxActiveReferrals ? ` à ${tier.maxActiveReferrals}` : "+"} filleuls actifs
+                        {tier.maxActiveReferrals ? ` ${t("à", "to")} ${tier.maxActiveReferrals}` : "+"} {t("filleuls actifs", "active referrals")}
                       </span>
                     </div>
                   </div>
@@ -495,16 +531,16 @@ export default function AffiliatePage() {
                   {isCurrent ? (
                     <span className="text-xs font-bold text-blue-600 flex items-center justify-center gap-1">
                       <Sparkles className="w-3.5 h-3.5" />
-                      Palier Actif
+                      {t("Palier Actif", "Active Tier")}
                     </span>
                   ) : isUnlocked ? (
                     <span className="text-xs font-bold text-emerald-600 flex items-center justify-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Débloqué
+                      {t("Débloqué", "Unlocked")}
                     </span>
                   ) : (
                     <span className="text-xs font-semibold text-slate-400">
-                      Requis : {tier.minActiveReferrals} filleuls
+                      {t("Requis :", "Required:")} {tier.minActiveReferrals} {t("filleuls", "referrals")}
                     </span>
                   )}
                 </div>
@@ -520,10 +556,10 @@ export default function AffiliatePage() {
           <div>
             <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
               <Gift className="w-5 h-5 text-emerald-600" />
-              <span>Vos Récompenses & Mois Gratuits à Réclamer</span>
+              <span>{t("Vos Récompenses & Mois Gratuits à Réclamer", "Your Rewards & Free Months to Claim")}</span>
             </h3>
             <p className="text-xs text-slate-500">
-              Activez vos mois offerts pour prolonger instantanément l&apos;échéance de votre compte sans impact sur vos facturations
+              {t("Activez vos mois offerts pour prolonger instantanément l'échéance de votre compte sans impact sur vos facturations", "Activate your free months to instantly extend your account expiration without affecting billing")}
             </p>
           </div>
 
@@ -536,12 +572,12 @@ export default function AffiliatePage() {
             >
               <Zap className="w-4 h-4" />
               <span>
-                {claimLoadingId === "generic" ? "Prolongation en cours..." : "Activer 1 Mois Gratuit (+30 jours)"}
+                {claimLoadingId === "generic" ? t("Prolongation en cours...", "Extending...") : t("Activer 1 Mois Gratuit (+30 jours)", "Activate 1 Free Month (+30 days)")}
               </span>
             </button>
           ) : (
             <div className="px-4 py-2 rounded-2xl bg-slate-100 text-slate-500 text-xs font-bold">
-              Aucun mois gratuit en attente
+              {t("Aucun mois gratuit en attente", "No free months pending")}
             </div>
           )}
         </div>
@@ -564,13 +600,17 @@ export default function AffiliatePage() {
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
                         {rw.rewardType === "FREE_MONTH"
-                          ? "Mois d'Abonnement Gratuit"
+                          ? t("Mois d'Abonnement Gratuit", "Free Subscription Month")
                           : rw.rewardType === "PAYOUT"
-                          ? "Commission Cash PawaPay"
-                          : "Avantage Spécial"}
+                          ? t("Commission Cash PawaPay", "PawaPay Cash Commission")
+                          : t("Avantage Spécial", "Special Perk")}
                       </span>
                       <h4 className="font-bold text-sm mt-0.5">
-                        {rw.rewardType === "FREE_MONTH" ? `+${Math.round(rw.rewardValue * 30)} jours offerts` : `${rw.rewardValue} ${rawCurrency}`}
+                        {rw.rewardType === "FREE_MONTH"
+                          ? isEn
+                            ? `+${Math.round(rw.rewardValue * 30)} free days`
+                            : `+${Math.round(rw.rewardValue * 30)} jours offerts`
+                          : `${rw.rewardValue} ${rawCurrency}`}
                       </h4>
                     </div>
 
@@ -579,14 +619,14 @@ export default function AffiliatePage() {
                         isApplied ? "bg-slate-200 text-slate-700" : "bg-emerald-600 text-white"
                       }`}
                     >
-                      {isApplied ? "Déjà Appliqué" : "Disponible"}
+                      {isApplied ? t("Déjà Appliqué", "Already Applied") : t("Disponible", "Available")}
                     </span>
                   </div>
 
                   {rw.notes && <p className="text-[11px] text-slate-600">{rw.notes}</p>}
 
                   <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-400">
-                    <span>Attribué le {new Date(rw.grantedAt).toLocaleDateString("fr-FR")}</span>
+                    <span>{t("Attribué le", "Granted on")} {new Date(rw.grantedAt).toLocaleDateString(isEn ? "en-US" : "fr-FR")}</span>
 
                     {!isApplied && rw.rewardType === "FREE_MONTH" && (
                       <button
@@ -594,7 +634,7 @@ export default function AffiliatePage() {
                         disabled={claimLoadingId === rw.id}
                         className="text-xs font-bold text-emerald-700 hover:text-emerald-900 underline"
                       >
-                        {claimLoadingId === rw.id ? "Application..." : "Appliquer"}
+                        {claimLoadingId === rw.id ? t("Application...", "Applying...") : t("Appliquer", "Apply")}
                       </button>
                     )}
                   </div>
@@ -605,7 +645,7 @@ export default function AffiliatePage() {
         ) : (
           <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs">
             <Gift className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-            <span>Vos récompenses débloquées apparaîtront ici dès que vos filleuls souscriront à leur forfait.</span>
+            <span>{t("Vos récompenses débloquées apparaîtront ici dès que vos filleuls souscriront à leur forfait.", "Your unlocked rewards will appear here as soon as your referrals subscribe to their plan.")}</span>
           </div>
         )}
       </div>
@@ -616,15 +656,15 @@ export default function AffiliatePage() {
           <div>
             <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
               <Users className="w-5 h-5 text-blue-600" />
-              <span>Comptes Filleuls Parrainés</span>
+              <span>{t("Comptes Filleuls Parrainés", "Referred Accounts")}</span>
             </h3>
             <p className="text-xs text-slate-500">
-              Liste anonymisée des commerces inscrits avec votre lien de parrainage
+              {t("Liste anonymisée des commerces inscrits avec votre lien de parrainage", "Anonymized list of businesses signed up with your referral link")}
             </p>
           </div>
 
           <div className="text-xs font-bold text-slate-600">
-            Total : <span className="text-blue-600">{dashboardData?.referrals.length || 0}</span> commerce(s)
+            {t("Total :", "Total:")} <span className="text-blue-600">{dashboardData?.referrals.length || 0}</span> {t("commerce(s)", "business(es)")}
           </div>
         </div>
 
@@ -633,11 +673,11 @@ export default function AffiliatePage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase text-[10px]">
-                  <th className="py-3 px-3">Commerce Partenaire</th>
-                  <th className="py-3 px-3">Région</th>
-                  <th className="py-3 px-3">Date d&apos;inscription</th>
-                  <th className="py-3 px-3">Forfait</th>
-                  <th className="py-3 px-3">Statut Affiliation</th>
+                  <th className="py-3 px-3">{t("Commerce Partenaire", "Partner Business")}</th>
+                  <th className="py-3 px-3">{t("Région", "Region")}</th>
+                  <th className="py-3 px-3">{t("Date d'inscription", "Signup Date")}</th>
+                  <th className="py-3 px-3">{t("Forfait", "Plan")}</th>
+                  <th className="py-3 px-3">{t("Statut Affiliation", "Affiliate Status")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
@@ -646,7 +686,7 @@ export default function AffiliatePage() {
                     <td className="py-3 px-3 font-bold text-slate-900">{item.anonymizedName}</td>
                     <td className="py-3 px-3 text-slate-500">{item.cityOrCountry || "RDC"}</td>
                     <td className="py-3 px-3 text-slate-500">
-                      {new Date(item.createdAt).toLocaleDateString("fr-FR")}
+                      {new Date(item.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR")}
                     </td>
                     <td className="py-3 px-3">
                       <span className="font-bold text-slate-800">{item.plan}</span>
@@ -655,12 +695,12 @@ export default function AffiliatePage() {
                       {item.status === "ACTIVE" ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          Actif (Payant)
+                          {t("Actif (Payant)", "Active (Paid)")}
                         </span>
                       ) : item.status === "PENDING" ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                          En attente de 1er paiement
+                          {t("En attente de 1er paiement", "Awaiting 1st payment")}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
@@ -676,9 +716,9 @@ export default function AffiliatePage() {
         ) : (
           <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-100 text-slate-400 text-xs">
             <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-            <p className="font-semibold text-slate-600 mb-1">Aucun filleul pour l&apos;instant</p>
+            <p className="font-semibold text-slate-600 mb-1">{t("Aucun filleul pour l'instant", "No referrals yet")}</p>
             <p className="text-[11px]">
-              Partagez votre lien d&apos;affiliation sur WhatsApp pour commencer à cumuler vos mois gratuits !
+              {t("Partagez votre lien d'affiliation sur WhatsApp pour commencer à cumuler vos mois gratuits !", "Share your affiliate link on WhatsApp to start earning free months!")}
             </p>
           </div>
         )}
@@ -691,30 +731,30 @@ export default function AffiliatePage() {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-black text-base sm:text-lg">Règles d&apos;Équité & Protection Anti-Fraude</h3>
-            <p className="text-xs text-slate-400">Transparence et sécurité du programme d&apos;affiliation GlobalPOS</p>
+            <h3 className="font-black text-base sm:text-lg">{t("Règles d'Équité & Protection Anti-Fraude", "Fairness Rules & Anti-Fraud Protection")}</h3>
+            <p className="text-xs text-slate-400">{t("Transparence et sécurité du programme d'affiliation GlobalPOS", "Transparency and security of the GlobalPOS affiliate program")}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-300 pt-2">
           <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-            <b className="text-white block">1. Définition du Filleul Actif</b>
+            <b className="text-white block">{t("1. Définition du Filleul Actif", "1. Active Referral Definition")}</b>
             <p className="text-slate-400 leading-relaxed text-[11px]">
-              Un compte est comptabilisé comme actif dès lors qu&apos;il effectue son premier règlement d&apos;abonnement réel via Mobile Money (PawaPay).
+              {t("Un compte est comptabilisé comme actif dès lors qu'il effectue son premier règlement d'abonnement réel via Mobile Money (PawaPay).", "An account is counted as active as soon as it makes its first real subscription payment via Mobile Money (PawaPay).")}
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-            <b className="text-white block">2. Interdiction d&apos;Auto-Parrainage</b>
+            <b className="text-white block">{t("2. Interdiction d'Auto-Parrainage", "2. No Self-Referral")}</b>
             <p className="text-slate-400 leading-relaxed text-[11px]">
-              Le système vérifie automatiquement l&apos;empreinte IP, les numéros de téléphone et emails pour empêcher la création de comptes fictifs par le même propriétaire.
+              {t("Le système vérifie automatiquement l'empreinte IP, les numéros de téléphone et emails pour empêcher la création de comptes fictifs par le même propriétaire.", "The system automatically checks IP fingerprints, phone numbers, and emails to prevent the creation of fake accounts by the same owner.")}
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
-            <b className="text-white block">3. Prolongation Sans Engagement</b>
+            <b className="text-white block">{t("3. Prolongation Sans Engagement", "3. No-Commitment Extension")}</b>
             <p className="text-slate-400 leading-relaxed text-[11px]">
-              Les mois gratuits s&apos;ajoutent immédiatement à votre date d&apos;expiration sans interrompre vos forfaits récurrents et sont cumulables sans limite.
+              {t("Les mois gratuits s'ajoutent immédiatement à votre date d'expiration sans interrompre vos forfaits récurrents et sont cumulables sans limite.", "Free months are added immediately to your expiration date without interrupting recurring plans and can be stacked without limit.")}
             </p>
           </div>
         </div>

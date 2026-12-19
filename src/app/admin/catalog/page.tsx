@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { adminFetch } from "@/lib/admin/admin-api";
 import { PaginationControl } from "@/components/shared/pagination-control";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   Package,
   Search,
@@ -40,6 +41,7 @@ interface ProductWithTenantStore {
 }
 
 export default function AdminCatalogPage() {
+  const { t } = useLanguage();
   const [products, setProducts] = useState<ProductWithTenantStore[]>([]);
   const [stores, setStores] = useState<Array<{ id: string; name: string; tenantId: string }>>([]);
   const [tenants, setTenants] = useState<Array<{ id: string; name: string }>>([]);
@@ -99,10 +101,10 @@ export default function AdminCatalogPage() {
         setLowStockCount(res.data.lowStockCount || 0);
         setError(null);
       } else {
-        setError(res.error || "Erreur lors du chargement du catalogue");
+        setError(res.error || t("Erreur lors du chargement du catalogue", "Error loading catalog"));
       }
     } catch (err: any) {
-      setError(err.message || "Erreur réseau");
+      setError(err.message || t("Erreur réseau", "Network error"));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -162,25 +164,25 @@ export default function AdminCatalogPage() {
 
     if (res.success) {
       setIsEditModalOpen(false);
-      showToast(`Article "${selectedProduct.name}" mis à jour dans Supabase.`);
+      showToast(t(`Article "${selectedProduct.name}" mis à jour dans Supabase.`, `Product "${selectedProduct.name}" updated in Supabase.`));
       loadData();
     } else {
-      alert(res.error || "Erreur lors de la mise à jour");
+      alert(res.error || t("Erreur lors de la mise à jour", "Error updating product"));
     }
   };
 
   const handleDeleteProduct = async (p: ProductWithTenantStore) => {
-    if (!confirm(`Voulez-vous supprimer définitivement l'article "${p.name}" de Supabase ?`)) return;
+    if (!confirm(t(`Voulez-vous supprimer définitivement l'article "${p.name}" de Supabase ?`, `Permanently delete "${p.name}" from Supabase?`))) return;
 
     const res = await adminFetch(`/api/v1/admin/catalog?id=${p.id}`, {
       method: "DELETE",
     });
 
     if (res.success) {
-      showToast(res.message || "Article supprimé.");
+      showToast(res.message || t("Article supprimé.", "Product deleted."));
       loadData();
     } else {
-      alert(res.error || "Erreur lors de la suppression");
+      alert(res.error || t("Erreur lors de la suppression", "Error deleting product"));
     }
   };
 
@@ -199,13 +201,13 @@ export default function AdminCatalogPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-bold mb-2">
             <Database className="w-3.5 h-3.5" />
-            <span>Table `products` Supabase PostgreSQL</span>
+            <span>{t("Table `products` Supabase PostgreSQL", "Supabase PostgreSQL `products` Table")}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-white">
-            Catalogue Réseau Multi-Boutiques ({products.length})
+            {t("Catalogue Réseau Multi-Boutiques", "Multi-Store Network Catalog")} ({products.length})
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Supervision globale des stocks, contrôle des prix et détection des ruptures.
+            {t("Supervision globale des stocks, contrôle des prix et détection des ruptures.", "Global inventory supervision, price control, and stockout detection.")}
           </p>
         </div>
 
@@ -216,10 +218,10 @@ export default function AdminCatalogPage() {
           }}
           disabled={isRefreshing}
           className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors border border-slate-700 flex items-center gap-2 text-xs font-bold"
-          title="Rafraîchir les données"
+          title={t("Rafraîchir les données", "Refresh data")}
         >
           <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-blue-400" : ""}`} />
-          <span>Actualiser</span>
+          <span>{t("Actualiser", "Refresh")}</span>
         </button>
       </div>
 
@@ -228,12 +230,12 @@ export default function AdminCatalogPage() {
         <div className="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Articles Référencés
+              {t("Articles Référencés", "Listed Products")}
             </span>
             <div className="text-2xl font-black text-white mt-1">
-              {products.length} <span className="text-xs font-normal text-slate-400">produits</span>
+              {products.length} <span className="text-xs font-normal text-slate-400">{t("produits", "products")}</span>
             </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Sur l'ensemble des boutiques Supabase</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">{t("Sur l'ensemble des boutiques Supabase", "Across all Supabase stores")}</p>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
             <Boxes className="w-6 h-6" />
@@ -243,12 +245,12 @@ export default function AdminCatalogPage() {
         <div className="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Valeur du Stock Global
+              {t("Valeur du Stock Global", "Global Stock Value")}
             </span>
             <div className="text-2xl font-black text-emerald-400 mt-1">
               {formatMoney(totalStockValue)}
             </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Valorisation brute consolidée</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">{t("Valorisation brute consolidée", "Consolidated gross valuation")}</p>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
             <DollarSign className="w-6 h-6" />
@@ -258,12 +260,12 @@ export default function AdminCatalogPage() {
         <div className="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Alertes Rupture de Stock
+              {t("Alertes Rupture de Stock", "Low Stock Alerts")}
             </span>
             <div className="text-2xl font-black text-rose-400 mt-1">
-              {lowStockCount} <span className="text-xs font-normal text-slate-400">articles</span>
+              {lowStockCount} <span className="text-xs font-normal text-slate-400">{t("articles", "items")}</span>
             </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Sous le seuil minimum d'alerte</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">{t("Sous le seuil minimum d'alerte", "Below minimum alert threshold")}</p>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center">
             <AlertTriangle className="w-6 h-6" />
@@ -277,7 +279,7 @@ export default function AdminCatalogPage() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Rechercher article, code-barres..."
+            placeholder={t("Rechercher article, code-barres...", "Search item, barcode...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-slate-800 border border-slate-700/80 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
@@ -299,10 +301,10 @@ export default function AdminCatalogPage() {
             onChange={(e) => setTenantFilter(e.target.value)}
             className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">Toutes les Boutiques</option>
-            {tenants.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+            <option value="ALL">{t("Toutes les Boutiques", "All Stores")}</option>
+            {tenants.map((ten) => (
+              <option key={ten.id} value={ten.id}>
+                {ten.name}
               </option>
             ))}
           </select>
@@ -313,7 +315,7 @@ export default function AdminCatalogPage() {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">Toutes Catégories</option>
+            <option value="ALL">{t("Toutes Catégories", "All Categories")}</option>
             {categories.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -331,7 +333,7 @@ export default function AdminCatalogPage() {
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Ruptures ({lowStockCount})</span>
+            <span>{t("Ruptures", "Low Stock")} ({lowStockCount})</span>
           </button>
         </div>
       </div>
@@ -340,7 +342,7 @@ export default function AdminCatalogPage() {
       {isLoading && (
         <div className="text-center py-12">
           <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs text-slate-400 font-mono">Chargement du catalogue depuis Supabase...</p>
+          <p className="text-xs text-slate-400 font-mono">{t("Chargement du catalogue depuis Supabase...", "Loading catalog from Supabase...")}</p>
         </div>
       )}
 
@@ -352,7 +354,7 @@ export default function AdminCatalogPage() {
             <span>{error}</span>
           </div>
           <button onClick={loadData} className="font-bold underline hover:text-white">
-            Réessayer
+            {t("Réessayer", "Retry")}
           </button>
         </div>
       )}
@@ -364,19 +366,19 @@ export default function AdminCatalogPage() {
             <table className="w-full text-left text-xs text-slate-300">
               <thead className="bg-slate-800/80 text-[11px] uppercase font-bold text-slate-400 border-b border-slate-700/60">
                 <tr>
-                  <th className="px-4 py-3.5">Article</th>
-                  <th className="px-4 py-3.5">Boutique & Dépôt</th>
-                  <th className="px-4 py-3.5">Catégorie</th>
-                  <th className="px-4 py-3.5">Prix de Vente</th>
-                  <th className="px-4 py-3.5">Stock Restant</th>
-                  <th className="px-4 py-3.5 text-right">Actions</th>
+                  <th className="px-4 py-3.5">{t("Article", "Product")}</th>
+                  <th className="px-4 py-3.5">{t("Boutique & Dépôt", "Store & Depot")}</th>
+                  <th className="px-4 py-3.5">{t("Catégorie", "Category")}</th>
+                  <th className="px-4 py-3.5">{t("Prix de Vente", "Selling Price")}</th>
+                  <th className="px-4 py-3.5">{t("Stock Restant", "Stock Level")}</th>
+                  <th className="px-4 py-3.5 text-right">{t("Actions", "Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-sans">
                 {filteredProducts.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-8 text-slate-500">
-                      Aucun article trouvé.
+                      {t("Aucun article trouvé.", "No products found.")}
                     </td>
                   </tr>
                 ) : (
@@ -422,7 +424,7 @@ export default function AdminCatalogPage() {
                                 : "bg-slate-800 text-slate-200"
                             }`}
                           >
-                            {p.stockQuantity} en stock
+                            {p.stockQuantity} {t("en stock", "in stock")}
                           </span>
                         </td>
 
@@ -431,7 +433,7 @@ export default function AdminCatalogPage() {
                             <button
                               onClick={() => handleOpenEdit(p)}
                               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-                              title="Modifier l'article"
+                              title={t("Modifier l'article", "Edit product")}
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
@@ -439,7 +441,7 @@ export default function AdminCatalogPage() {
                             <button
                               onClick={() => handleDeleteProduct(p)}
                               className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
-                              title="Supprimer définitivement"
+                              title={t("Supprimer définitivement", "Delete permanently")}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -468,7 +470,7 @@ export default function AdminCatalogPage() {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="font-bold text-white text-base">Ajuster : {selectedProduct.name}</h3>
+              <h3 className="font-bold text-white text-base">{t("Ajuster :", "Edit:")} {selectedProduct.name}</h3>
               <button
                 onClick={() => setIsEditModalOpen(false)}
                 className="text-slate-400 hover:text-white p-1"
@@ -480,7 +482,7 @@ export default function AdminCatalogPage() {
             <form onSubmit={handleEditSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Prix de Vente</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Prix de Vente", "Selling Price")}</label>
                   <input
                     type="number"
                     required
@@ -491,7 +493,7 @@ export default function AdminCatalogPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Prix d'Achat / Revient</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Prix d'Achat / Revient", "Cost Price")}</label>
                   <input
                     type="number"
                     value={formCost}
@@ -503,7 +505,7 @@ export default function AdminCatalogPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Quantité en Stock</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Quantité en Stock", "Stock Quantity")}</label>
                   <input
                     type="number"
                     required
@@ -514,7 +516,7 @@ export default function AdminCatalogPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Seuil d'Alerte</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Seuil d'Alerte", "Alert Threshold")}</label>
                   <input
                     type="number"
                     value={formMinAlert}
@@ -525,7 +527,7 @@ export default function AdminCatalogPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Catégorie</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Catégorie", "Category")}</label>
                 <input
                   type="text"
                   value={formCategory}
@@ -540,14 +542,14 @@ export default function AdminCatalogPage() {
                   onClick={() => setIsEditModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow-lg"
                 >
-                  {isSubmitting ? "Enregistrement..." : "Valider dans Supabase"}
+                  {isSubmitting ? t("Enregistrement...", "Saving...") : t("Valider dans Supabase", "Save to Supabase")}
                 </button>
               </div>
             </form>

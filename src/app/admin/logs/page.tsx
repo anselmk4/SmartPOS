@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { adminFetch } from "@/lib/admin/admin-api";
 import { PaginationControl } from "@/components/shared/pagination-control";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   ScrollText,
   Search,
@@ -70,6 +71,7 @@ interface TenantFilterItem {
 }
 
 export default function AdminLogsPage() {
+  const { t, lang } = useLanguage();
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [summary, setSummary] = useState<SummaryCounts>({
     total: 0,
@@ -128,10 +130,10 @@ export default function AdminLogsPage() {
             setTotalCount(res.data.pagination.total || 0);
           }
         } else {
-          setError(res.error || "Impossible de charger les logs");
+          setError(res.error || t("Impossible de charger les logs", "Unable to load audit logs"));
         }
       } catch (err: any) {
-        setError(err.message || "Erreur de connexion");
+        setError(err.message || t("Erreur de connexion", "Connection error"));
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
@@ -207,49 +209,49 @@ export default function AdminLogsPage() {
       case "REGISTRATION":
         return {
           icon: Store,
-          label: "Inscription",
+          label: t("Inscription", "Sign Up"),
           bg: "bg-blue-500/10 text-blue-400 border-blue-500/30",
         };
       case "SALE":
         return {
           icon: ShoppingCart,
-          label: "Vente POS",
+          label: t("Vente POS", "POS Sale"),
           bg: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
         };
       case "PRODUCT":
         return {
           icon: Package,
-          label: "Article / Stock",
+          label: t("Article / Stock", "Item / Stock"),
           bg: "bg-amber-500/10 text-amber-400 border-amber-500/30",
         };
       case "SUBSCRIPTION":
         return {
           icon: CreditCard,
-          label: "Abonnement",
+          label: t("Abonnement", "Subscription"),
           bg: "bg-purple-500/10 text-purple-400 border-purple-500/30",
         };
       case "DEBT":
         return {
           icon: Coins,
-          label: "Règlement Dette",
+          label: t("Règlement Dette", "Debt Payment"),
           bg: "bg-sky-500/10 text-sky-400 border-sky-500/30",
         };
       case "USER":
         return {
           icon: Users,
-          label: "Utilisateur",
+          label: t("Utilisateur", "User"),
           bg: "bg-indigo-500/10 text-indigo-400 border-indigo-500/30",
         };
       case "SYNC":
         return {
           icon: RefreshCcw,
-          label: "Synchro",
+          label: t("Synchro", "Sync"),
           bg: "bg-slate-500/10 text-slate-400 border-slate-500/30",
         };
       default:
         return {
           icon: ScrollText,
-          label: "Événement",
+          label: t("Événement", "Event"),
           bg: "bg-slate-500/10 text-slate-400 border-slate-500/30",
         };
     }
@@ -262,14 +264,17 @@ export default function AdminLogsPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-black uppercase tracking-wider mb-2">
             <ScrollText className="w-3.5 h-3.5" />
-            <span>Audit Trail & Traçabilité Complète</span>
+            <span>{t("Audit Trail & Traçabilité Complète", "Audit Trail & Full Traceability")}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-3">
-            <span>Journal des Opérations Utilisateurs</span>
+            <span>{t("Journal des Opérations Utilisateurs", "User Activity & Audit Logs")}</span>
             {isRefreshing && <RefreshCw className="w-5 h-5 text-blue-400 animate-spin" />}
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl leading-relaxed">
-            Consultez chaque opération effectuée par les commerçants et caissiers : créations de comptes, encaissements de ventes, mouvements de stock, paiements de forfaits et remboursements.
+            {t(
+              "Consultez chaque opération effectuée par les commerçants et caissiers : créations de comptes, encaissements de ventes, mouvements de stock, paiements de forfaits et remboursements.",
+              "Inspect every action by merchants and cashiers: account signups, POS sales, stock movements, plan payments, and debt repayments."
+            )}
           </p>
         </div>
 
@@ -283,10 +288,10 @@ export default function AdminLogsPage() {
                 ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
                 : "bg-slate-800 border-slate-700 text-slate-400 hover:text-white"
             }`}
-            title="Activer/Désactiver le rafraîchissement automatique toutes les 15s"
+            title={t("Activer/Désactiver le rafraîchissement automatique toutes les 15s", "Toggle 15s auto-refresh")}
           >
             <span className={`w-2 h-2 rounded-full ${autoRefresh ? "bg-emerald-400 animate-pulse" : "bg-slate-500"}`} />
-            <span>{autoRefresh ? "En direct (15s)" : "Direct en pause"}</span>
+            <span>{autoRefresh ? t("En direct (15s)", "Live (15s)") : t("Direct en pause", "Live paused")}</span>
           </button>
 
           {/* Manual Refresh button */}
@@ -297,7 +302,7 @@ export default function AdminLogsPage() {
             className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700 flex items-center gap-1.5 transition-all"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>Actualiser</span>
+            <span>{t("Actualiser", "Refresh")}</span>
           </button>
 
           {/* CSV Export */}
@@ -308,7 +313,7 @@ export default function AdminLogsPage() {
             className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md shadow-blue-600/30 flex items-center gap-1.5 transition-all touch-press"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Exporter CSV</span>
+            <span>{t("Exporter CSV", "Export CSV")}</span>
           </button>
         </div>
       </div>
@@ -318,87 +323,87 @@ export default function AdminLogsPage() {
         {/* Total Events */}
         <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800/80 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
-            <span>Total Actions</span>
+            <span>{t("Total Actions", "Total Events")}</span>
             <Activity className="w-4 h-4 text-blue-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-white font-mono">
             {summary.total.toLocaleString("fr-FR")}
           </div>
-          <span className="text-[10px] text-slate-500 block truncate">Toutes opérations</span>
+          <span className="text-[10px] text-slate-500 block truncate">{t("Toutes opérations", "All operations")}</span>
         </div>
 
         {/* Registrations */}
         <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800/80 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
-            <span>Inscriptions</span>
+            <span>{t("Inscriptions", "Signups")}</span>
             <Store className="w-4 h-4 text-blue-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-blue-400 font-mono">
             {summary.registrations.toLocaleString("fr-FR")}
           </div>
-          <span className="text-[10px] text-slate-500 block truncate">Nouveaux commerces</span>
+          <span className="text-[10px] text-slate-500 block truncate">{t("Nouveaux commerces", "New stores")}</span>
         </div>
 
         {/* Sales */}
         <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800/80 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
-            <span>Ventes Caisse</span>
+            <span>{t("Ventes Caisse", "POS Sales")}</span>
             <ShoppingCart className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-emerald-400 font-mono">
             {summary.sales.toLocaleString("fr-FR")}
           </div>
-          <span className="text-[10px] text-slate-500 block truncate">Tickets encaissés</span>
+          <span className="text-[10px] text-slate-500 block truncate">{t("Tickets encaissés", "Processed receipts")}</span>
         </div>
 
         {/* Subscriptions */}
         <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800/80 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
-            <span>Paiements Forfait</span>
+            <span>{t("Paiements Forfait", "Plan Payments")}</span>
             <CreditCard className="w-4 h-4 text-purple-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-purple-400 font-mono">
             {summary.subscriptions.toLocaleString("fr-FR")}
           </div>
-          <span className="text-[10px] text-slate-500 block truncate">Mobile Money & Cash</span>
+          <span className="text-[10px] text-slate-500 block truncate">{t("Mobile Money & Cash", "Mobile Money & Cash")}</span>
         </div>
 
         {/* Products */}
         <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800/80 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
-            <span>Mouvements Stock</span>
+            <span>{t("Mouvements Stock", "Stock Updates")}</span>
             <Package className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-amber-400 font-mono">
             {summary.products.toLocaleString("fr-FR")}
           </div>
-          <span className="text-[10px] text-slate-500 block truncate">Articles modifiés</span>
+          <span className="text-[10px] text-slate-500 block truncate">{t("Articles modifiés", "Updated items")}</span>
         </div>
 
         {/* Debts */}
         <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800/80 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
-            <span>Dettes Remboursées</span>
+            <span>{t("Dettes Remboursées", "Debt Payments")}</span>
             <Coins className="w-4 h-4 text-sky-400" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-sky-400 font-mono">
             {summary.debts.toLocaleString("fr-FR")}
           </div>
-          <span className="text-[10px] text-slate-500 block truncate">Règlements clients</span>
+          <span className="text-[10px] text-slate-500 block truncate">{t("Règlements clients", "Customer settlements")}</span>
         </div>
       </div>
 
       {/* 3. Category Filter Tabs */}
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-900 rounded-2xl border border-slate-800/80 overflow-x-auto text-xs font-bold">
         {[
-          { id: "ALL", label: "Toutes les opérations", icon: Activity, count: summary.total },
-          { id: "REGISTRATION", label: "Inscriptions", icon: Store, count: summary.registrations },
-          { id: "SALE", label: "Ventes POS", icon: ShoppingCart, count: summary.sales },
-          { id: "PRODUCT", label: "Articles & Stock", icon: Package, count: summary.products },
-          { id: "SUBSCRIPTION", label: "Abonnements", icon: CreditCard, count: summary.subscriptions },
-          { id: "DEBT", label: "Dettes", icon: Coins, count: summary.debts },
-          { id: "USER", label: "Utilisateurs", icon: Users, count: summary.users },
-          { id: "SYNC", label: "Synchros", icon: RefreshCcw, count: summary.sync },
+          { id: "ALL", label: t("Toutes les opérations", "All operations"), icon: Activity, count: summary.total },
+          { id: "REGISTRATION", label: t("Inscriptions", "Signups"), icon: Store, count: summary.registrations },
+          { id: "SALE", label: t("Ventes POS", "POS Sales"), icon: ShoppingCart, count: summary.sales },
+          { id: "PRODUCT", label: t("Articles & Stock", "Items & Stock"), icon: Package, count: summary.products },
+          { id: "SUBSCRIPTION", label: t("Abonnements", "Subscriptions"), icon: CreditCard, count: summary.subscriptions },
+          { id: "DEBT", label: t("Dettes", "Debts"), icon: Coins, count: summary.debts },
+          { id: "USER", label: t("Utilisateurs", "Users"), icon: Users, count: summary.users },
+          { id: "SYNC", label: t("Synchros", "Syncs"), icon: RefreshCcw, count: summary.sync },
         ].map((tab) => {
           const Icon = tab.icon;
           const isSelected = categoryFilter === tab.id;
@@ -434,7 +439,7 @@ export default function AdminLogsPage() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Rechercher par boutique, caissier, article, référence..."
+            placeholder={t("Rechercher par boutique, caissier, article, référence...", "Search by store, cashier, item, reference...")}
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-hidden focus:border-blue-500"
@@ -458,10 +463,10 @@ export default function AdminLogsPage() {
             aria-label="Filtrer par période temporelle"
             className="w-full px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-xs focus:outline-hidden focus:border-blue-500"
           >
-            <option value="ALL">Tout l'historique</option>
-            <option value="TODAY">Aujourd'hui</option>
-            <option value="7D">7 derniers jours</option>
-            <option value="30D">30 derniers jours</option>
+            <option value="ALL">{t("Tout l'historique", "All history")}</option>
+            <option value="TODAY">{t("Aujourd'hui", "Today")}</option>
+            <option value="7D">{t("7 derniers jours", "Last 7 days")}</option>
+            <option value="30D">{t("30 derniers jours", "Last 30 days")}</option>
           </select>
         </div>
 
@@ -470,13 +475,13 @@ export default function AdminLogsPage() {
           <select
             value={tenantFilter}
             onChange={(e) => handleTenantChange(e.target.value)}
-            aria-label="Filtrer par commerce ou boutique"
+            aria-label={t("Filtrer par commerce ou boutique", "Filter by store")}
             className="w-full px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-xs focus:outline-hidden focus:border-blue-500"
           >
-            <option value="ALL">Tous les commerces ({tenants.length})</option>
-            {tenants.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.plan})
+            <option value="ALL">{t("Tous les commerces", "All stores")} ({tenants.length})</option>
+            {tenants.map((ten) => (
+              <option key={ten.id} value={ten.id}>
+                {ten.name} ({ten.plan})
               </option>
             ))}
           </select>
@@ -488,7 +493,7 @@ export default function AdminLogsPage() {
         {isLoading ? (
           <div className="p-12 text-center space-y-3">
             <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-slate-400">Chargement des opérations en direct...</p>
+            <p className="text-xs text-slate-400">{t("Chargement des opérations en direct...", "Loading live operations...")}</p>
           </div>
         ) : error ? (
           <div className="p-8 text-center space-y-2 text-rose-400">
@@ -499,15 +504,15 @@ export default function AdminLogsPage() {
               onClick={() => fetchLogs()}
               className="px-4 py-2 rounded-xl bg-rose-600/20 text-rose-300 hover:bg-rose-600/30 text-xs font-bold"
             >
-              Réessayer
+              {t("Réessayer", "Retry")}
             </button>
           </div>
         ) : logs.length === 0 ? (
           <div className="p-12 text-center space-y-3 text-slate-400">
             <ScrollText className="w-10 h-10 mx-auto text-slate-600" />
-            <h3 className="text-sm font-bold text-slate-300">Aucune opération trouvée</h3>
+            <h3 className="text-sm font-bold text-slate-300">{t("Aucune opération trouvée", "No operations found")}</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Aucun événement ne correspond à vos filtres actuels. Modifiez votre recherche ou la plage de dates.
+              {t("Aucun événement ne correspond à vos filtres actuels. Modifiez votre recherche ou la plage de dates.", "No events match your current filters. Adjust your search or date range.")}
             </p>
           </div>
         ) : (
@@ -515,14 +520,14 @@ export default function AdminLogsPage() {
             <table className="w-full text-left text-xs text-slate-300">
               <thead className="bg-slate-950/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800">
                 <tr>
-                  <th className="py-3 px-4">Date & Heure</th>
-                  <th className="py-3 px-4">Opération</th>
-                  <th className="py-3 px-4">Commerce / Magasin</th>
-                  <th className="py-3 px-4">Auteur</th>
-                  <th className="py-3 px-4">Détail de l'Action</th>
-                  <th className="py-3 px-4 text-right">Montant</th>
-                  <th className="py-3 px-4 text-center">Statut</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-3 px-4">{t("Date & Heure", "Date & Time")}</th>
+                  <th className="py-3 px-4">{t("Opération", "Operation")}</th>
+                  <th className="py-3 px-4">{t("Commerce / Magasin", "Store / Location")}</th>
+                  <th className="py-3 px-4">{t("Auteur", "Actor")}</th>
+                  <th className="py-3 px-4">{t("Détail de l'Action", "Action Details")}</th>
+                  <th className="py-3 px-4 text-right">{t("Montant", "Amount")}</th>
+                  <th className="py-3 px-4 text-center">{t("Statut", "Status")}</th>
+                  <th className="py-3 px-4 text-right">{t("Action", "Action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-sans">
@@ -544,7 +549,7 @@ export default function AdminLogsPage() {
                           {dateObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                         </div>
                         <div className="text-[10px] text-slate-500">
-                          {isToday ? "Aujourd'hui" : dateObj.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })}
+                          {isToday ? t("Aujourd'hui", "Today") : dateObj.toLocaleDateString(lang === "en" ? "en-US" : "fr-FR", { day: "2-digit", month: "short", year: "numeric" })}
                         </div>
                       </td>
 
@@ -629,7 +634,7 @@ export default function AdminLogsPage() {
                             setSelectedLog(log);
                           }}
                           className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-                          title="Voir les détails complets de l'opération"
+                          title={t("Voir les détails complets de l'opération", "View full operation details")}
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -647,7 +652,6 @@ export default function AdminLogsPage() {
           <div className="p-4 border-t border-slate-800">
             <PaginationControl
               currentPage={currentPage}
-              totalPages={totalPages}
               totalItems={totalCount}
               pageSize={pageSize}
               onPageChange={(page) => setCurrentPage(page)}
@@ -673,7 +677,7 @@ export default function AdminLogsPage() {
                 </div>
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-wider text-blue-400 block">
-                    Détail Opération #{selectedLog.id}
+                    {t("Détail Opération", "Operation Detail")} #{selectedLog.id}
                   </span>
                   <h3 className="text-base font-black text-white leading-tight">
                     {selectedLog.title}
@@ -693,33 +697,33 @@ export default function AdminLogsPage() {
             {/* Quick Information Summary */}
             <div className="grid grid-cols-2 gap-3 text-xs bg-slate-950/60 p-4 rounded-2xl border border-slate-800/80">
               <div>
-                <span className="text-[10px] text-slate-500 uppercase font-bold block">Commerce</span>
+                <span className="text-[10px] text-slate-500 uppercase font-bold block">{t("Commerce", "Store")}</span>
                 <span className="font-bold text-white">{selectedLog.tenantName}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 uppercase font-bold block">Point de Vente</span>
-                <span className="font-bold text-slate-300">{selectedLog.storeName || "Principal"}</span>
+                <span className="text-[10px] text-slate-500 uppercase font-bold block">{t("Point de Vente", "POS Location")}</span>
+                <span className="font-bold text-slate-300">{selectedLog.storeName || t("Principal", "Main")}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 uppercase font-bold block">Utilisateur</span>
+                <span className="text-[10px] text-slate-500 uppercase font-bold block">{t("Utilisateur", "User")}</span>
                 <span className="font-bold text-slate-300">
-                  {selectedLog.userName ? `${selectedLog.userName} (${selectedLog.userRole || "USER"})` : "Système"}
+                  {selectedLog.userName ? `${selectedLog.userName} (${selectedLog.userRole || "USER"})` : t("Système", "System")}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 uppercase font-bold block">Date & Heure</span>
-                <span className="font-mono text-slate-300">{new Date(selectedLog.timestamp).toLocaleString("fr-FR")}</span>
+                <span className="text-[10px] text-slate-500 uppercase font-bold block">{t("Date & Heure", "Date & Time")}</span>
+                <span className="font-mono text-slate-300">{new Date(selectedLog.timestamp).toLocaleString(lang === "en" ? "en-US" : "fr-FR")}</span>
               </div>
               {selectedLog.amount !== undefined && selectedLog.amount !== null && (
                 <div>
-                  <span className="text-[10px] text-slate-500 uppercase font-bold block">Montant</span>
+                  <span className="text-[10px] text-slate-500 uppercase font-bold block">{t("Montant", "Amount")}</span>
                   <span className="font-mono font-bold text-emerald-400">
                     {selectedLog.amount.toLocaleString("fr-FR")} {selectedLog.currency || "CDF"}
                   </span>
                 </div>
               )}
               <div>
-                <span className="text-[10px] text-slate-500 uppercase font-bold block">Statut</span>
+                <span className="text-[10px] text-slate-500 uppercase font-bold block">{t("Statut", "Status")}</span>
                 <span className="font-bold text-white">{selectedLog.status}</span>
               </div>
             </div>
@@ -727,7 +731,7 @@ export default function AdminLogsPage() {
             {/* Description Box */}
             <div className="space-y-1.5">
               <span className="text-[11px] font-bold text-slate-400 block uppercase tracking-wider">
-                Description de l'action :
+                {t("Description de l'action :", "Action description:")}
               </span>
               <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-700/60 text-xs text-slate-300 leading-relaxed font-mono">
                 {selectedLog.description}
@@ -738,7 +742,7 @@ export default function AdminLogsPage() {
             {selectedLog.metadata && Object.keys(selectedLog.metadata).length > 0 && (
               <div className="space-y-1.5">
                 <span className="text-[11px] font-bold text-slate-400 block uppercase tracking-wider">
-                  Données Techniques & Métadonnées :
+                  {t("Données Techniques & Métadonnées :", "Technical Data & Metadata:")}
                 </span>
                 <pre className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-sky-300 overflow-x-auto max-h-48 leading-snug">
                   {JSON.stringify(selectedLog.metadata, null, 2)}
@@ -752,7 +756,7 @@ export default function AdminLogsPage() {
                 onClick={() => setSelectedLog(null)}
                 className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-colors"
               >
-                Fermer
+                {t("Fermer", "Close")}
               </button>
             </div>
           </div>

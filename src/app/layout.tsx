@@ -13,6 +13,7 @@ import { PlanPaymentGate } from "@/components/auth/plan-payment-gate";
 import { PersistentPlanBanner } from "@/components/navigation/persistent-plan-banner";
 import { FirstLoginGuideModal } from "@/components/onboarding/first-login-guide-modal";
 import { PostHogProvider } from "@/lib/analytics/posthog-provider";
+import { LanguageProvider } from "@/lib/i18n/language-context";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -226,7 +227,8 @@ export default function RootLayout({
       </head>
       <body className="h-full bg-[#f6f8fc] text-slate-900 font-sans antialiased">
         <PostHogProvider>
-          <AdminAuthProvider>
+          <LanguageProvider>
+            <AdminAuthProvider>
             <AuthProvider>
               <SyncProvider>
                 <SidebarProvider>
@@ -254,6 +256,7 @@ export default function RootLayout({
               </SyncProvider>
             </AuthProvider>
           </AdminAuthProvider>
+          </LanguageProvider>
         </PostHogProvider>
       </body>
     </html>

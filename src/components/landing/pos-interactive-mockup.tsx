@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   Search,
   CheckCircle2,
@@ -41,6 +42,7 @@ const ITEMS: POSItem[] = [
 ];
 
 export default function PosInteractiveMockup() {
+  const { t } = useLanguage();
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [diningOption, setDiningOption] = useState<"dine-in" | "take-away">("dine-in");
   const [searchQuery, setSearchQuery] = useState("");
@@ -147,7 +149,7 @@ export default function PosInteractiveMockup() {
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-semibold">
             <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-            <span>0.0ms Hors-Ligne</span>
+            <span>{t("0.0ms Hors-Ligne", "0.0ms Offline")}</span>
           </div>
 
           <div className="flex items-center p-0.5 rounded-lg border border-slate-200 bg-slate-100 text-[11px] font-bold">
@@ -341,7 +343,7 @@ export default function PosInteractiveMockup() {
             <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
               {cart.length === 0 ? (
                 <div className="text-center py-8 text-xs text-slate-400">
-                  Panier vide. Touchez un article pour l'ajouter !
+                  {t("Panier vide. Touchez un article pour l'ajouter !", "Cart is empty. Tap an item to add it!")}
                 </div>
               ) : (
                 cart.map(({ item, quantity }) => (
@@ -422,7 +424,7 @@ export default function PosInteractiveMockup() {
             {processedAlert ? (
               <div className="w-full py-2.5 px-3 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-2 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Vente Encaissée (0.0ms Hors-Ligne)</span>
+                <span>{t("Vente Encaissée (0.0ms Hors-Ligne)", "Sale Processed (0.0ms Offline)")}</span>
               </div>
             ) : (
               <button

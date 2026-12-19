@@ -7,6 +7,8 @@ import { useSync, COUNTRIES } from "@/lib/sync/sync-context";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getTenantTrialInfo } from "@/lib/constants/plans";
 import { useSidebar } from "./sidebar-context";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { LanguageToggle } from "@/components/shared/language-toggle";
 import CashReconciliationModal from "@/components/pos/cash-reconciliation-modal";
 import ExportReportModal from "@/components/reports/export-report-modal";
 import {
@@ -51,6 +53,7 @@ export function Navbar() {
     logout,
   } = useAuth();
   const { toggleCollapse, toggleMobileOpen, isCollapsed } = useSidebar();
+  const { t } = useLanguage();
   const [syncToast, setSyncToast] = useState<{ message: string; success: boolean } | null>(null);
 
   const activeCountry = COUNTRIES.find((c) => c.code === (store?.countryCode || tenant?.countryCode || "CD"));
@@ -61,11 +64,11 @@ export function Navbar() {
 
   // Public visitor menu items
   const publicNavItems = [
-    { label: "Fonctionnalités", href: "/#features" },
-    { label: "Guide & Tuto", href: "/guide" },
-    { label: "Types d'entreprises", href: "/#types" },
-    { label: "Tarifs", href: "/#pricing" },
-    { label: "À propos", href: "/#about" },
+    { label: t("Fonctionnalités", "Features"), href: "/#features" },
+    { label: t("Guide & Tuto", "Guide & Tutorial"), href: "/guide" },
+    { label: t("Types d'entreprises", "Industries"), href: "/#types" },
+    { label: t("Tarifs", "Pricing"), href: "/#pricing" },
+    { label: t("À propos", "About"), href: "/#about" },
     { label: "FAQ", href: "/#faq" },
   ];
 
@@ -81,7 +84,7 @@ export function Navbar() {
   };
 
   const handleLogoutClick = () => {
-    if (confirm("Voulez-vous vraiment vous déconnecter de votre session ?")) {
+    if (confirm(t("Voulez-vous vraiment vous déconnecter de votre session ?", "Are you sure you want to sign out of your session?"))) {
       logout();
       router.push("/auth/login");
     }
@@ -109,7 +112,7 @@ export function Navbar() {
                 <button
                   onClick={toggleMobileOpen}
                   className="md:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                  title="Ouvrir le menu"
+                  title={t("Ouvrir le menu", "Open menu")}
                 >
                   <Menu className="w-5 h-5" />
                 </button>
@@ -118,7 +121,7 @@ export function Navbar() {
                 <button
                   onClick={toggleCollapse}
                   className="hidden md:flex p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                  title={isCollapsed ? "Déplier la barre latérale" : "Replier la barre latérale"}
+                  title={isCollapsed ? t("Déplier la barre latérale", "Expand sidebar") : t("Replier la barre latérale", "Collapse sidebar")}
                 >
                   <PanelLeft className="w-5 h-5" />
                 </button>
@@ -145,7 +148,7 @@ export function Navbar() {
 
                       {/* Country Flag */}
                       {activeCountry && (
-                        <span className="text-xs" title={`Pays : ${activeCountry.name}`}>
+                        <span className="text-xs" title={`${t("Pays :", "Country:")} ${activeCountry.name}`}>
                           {activeCountry.flag}
                         </span>
                       )}
@@ -161,8 +164,8 @@ export function Navbar() {
                             : plan === "BASIC"
                             ? "Basic"
                             : trialInfo.isTrialExpired
-                            ? "Essai Expiré"
-                            : `Essai (${trialInfo.daysRemaining}j)`;
+                            ? t("Essai Expiré", "Trial Expired")
+                            : `${t("Essai", "Trial")} (${trialInfo.daysRemaining}${t("j", "d")})`;
 
                         const badgeColor =
                           plan === "BUSINESS"
@@ -179,7 +182,7 @@ export function Navbar() {
                           <Link
                             href="/billing"
                             className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border transition-all ${badgeColor}`}
-                            title="Gérer mon abonnement"
+                            title={t("Gérer mon abonnement", "Manage subscription")}
                           >
                             {planLabel}
                           </Link>
@@ -198,14 +201,14 @@ export function Navbar() {
                       <span>•</span>
                       <span className="font-semibold text-blue-700">
                         {user?.role === "OWNER"
-                          ? "Gérant"
+                          ? t("Gérant", "Owner")
                           : user?.role === "MANAGER"
                           ? "Manager"
                           : user?.role === "CASHIER"
-                          ? "Caissier"
+                          ? t("Caissier", "Cashier")
                           : user?.role === "WAITER"
-                          ? "Serveur(se)"
-                          : "Utilisateur"}
+                          ? t("Serveur(se)", "Waiter")
+                          : t("Utilisateur", "User")}
                       </span>
                     </div>
                   </div>
@@ -217,7 +220,7 @@ export function Navbar() {
                         value={store?.id || ""}
                         onChange={(e) => selectStore(e.target.value)}
                         className="p-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-950 rounded-xl text-xs font-bold border border-indigo-200 outline-none cursor-pointer max-w-[180px] truncate"
-                        title="Changer de commerce actif"
+                        title={t("Changer de commerce actif", "Switch active store")}
                       >
                         {stores.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -262,15 +265,17 @@ export function Navbar() {
           {/* RIGHT SECTION */}
           {/* ========================================================= */}
           <div className="flex items-center gap-2 sm:gap-2.5">
+            <LanguageToggle compact />
+
             {/* Quick Actions for authenticated users on wide screens in dashboard */}
             {isDashboardView && !isWaiter && canAccess("canPerformCashClosing") && (
               <button
                 onClick={() => setIsCashClosingOpen(true)}
                 className="hidden 2xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition-all"
-                title="Clôture de Caisse Journalière (Ticket Z)"
+                title={t("Clôture de Caisse Journalière (Ticket Z)", "Daily Cash Closing (Z-Report)")}
               >
                 <Receipt className="w-3.5 h-3.5" />
-                <span>Ticket Z</span>
+                <span>{t("Ticket Z", "Z-Report")}</span>
               </button>
             )}
 
@@ -287,7 +292,7 @@ export function Navbar() {
                   isOnline ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
                 }`}
               />
-              <span className="hidden sm:inline">{isOnline ? "En ligne" : "Hors-ligne"}</span>
+              <span className="hidden sm:inline">{isOnline ? t("En ligne", "Online") : t("Hors-ligne", "Offline")}</span>
             </div>
 
             {isDashboardView ? (
@@ -301,10 +306,10 @@ export function Navbar() {
                       ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/20 animate-pulse"
                       : "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80"
                   }`}
-                  title="Synchronisation Cloud"
+                  title={t("Synchronisation Cloud", "Cloud Sync")}
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-blue-500" : "text-slate-500"}`} />
-                  <span>{isSyncing ? "Synchro..." : "Synchro"}</span>
+                  <span>{isSyncing ? t("Synchro...", "Syncing...") : t("Synchro", "Sync")}</span>
                   {pendingCount > 0 && (
                     <span className="bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded-full text-[10px] font-black">
                       {pendingCount}
@@ -322,10 +327,10 @@ export function Navbar() {
                       }
                     }}
                     className="py-1.5 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-xs shadow-xs transition-all flex items-center gap-1.5 touch-press"
-                    title="Restaurer l'accès Propriétaire et quitter la simulation"
+                    title={t("Restaurer l'accès Propriétaire et quitter la simulation", "Restore Owner access and exit simulation")}
                   >
                     <Crown className="w-3.5 h-3.5 text-amber-100 animate-pulse" />
-                    <span className="hidden sm:inline">Restaurer Gérant</span>
+                    <span className="hidden sm:inline">{t("Restaurer Gérant", "Restore Owner")}</span>
                   </button>
                 )}
 
@@ -333,27 +338,27 @@ export function Navbar() {
                 <button
                   onClick={handleLockClick}
                   className="hidden md:flex py-1.5 px-2.5 sm:px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-200/80 transition-all text-xs font-bold items-center gap-1.5 touch-press"
-                  title="Verrouiller l'écran (Code PIN)"
+                  title={t("Verrouiller l'écran (Code PIN)", "Lock Screen (PIN)")}
                 >
                   <Lock className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Verrouiller</span>
+                  <span>{t("Verrouiller", "Lock")}</span>
                 </button>
 
                 {/* Déconnecter (Logout - Desktop) */}
                 <button
                   onClick={handleLogoutClick}
                   className="hidden md:flex py-1.5 px-2.5 sm:px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-all text-xs font-bold items-center gap-1.5 touch-press"
-                  title="Fermer la session"
+                  title={t("Fermer la session", "Sign out")}
                 >
                   <LogOut className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Déconnexion</span>
+                  <span>{t("Déconnexion", "Sign Out")}</span>
                 </button>
 
                 {/* Quick Lock PIN button on mobile */}
                 <button
                   onClick={handleLockClick}
                   className="md:hidden p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold flex items-center justify-center transition-colors"
-                  title="Verrouiller la caisse"
+                  title={t("Verrouiller la caisse", "Lock register")}
                 >
                   <Lock className="w-4 h-4" />
                 </button>
@@ -366,16 +371,16 @@ export function Navbar() {
                   className="py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25 transition-all flex items-center gap-1.5 touch-press"
                 >
                   <StoreIcon className="w-3.5 h-3.5" />
-                  <span>Accéder à ma Caisse</span>
+                  <span>{t("Accéder à ma Caisse", "Open My POS")}</span>
                 </Link>
 
                 <button
                   onClick={handleLogoutClick}
                   className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 transition-all text-xs font-bold flex items-center gap-1.5"
-                  title="Fermer la session"
+                  title={t("Fermer la session", "Sign out")}
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Déconnexion</span>
+                  <span className="hidden sm:inline">{t("Déconnexion", "Sign Out")}</span>
                 </button>
               </>
             ) : (
@@ -386,7 +391,7 @@ export function Navbar() {
                   className="py-2 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-all flex items-center gap-1.5"
                 >
                   <Lock className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Connexion PIN</span>
+                  <span>{t("Connexion PIN", "PIN Sign In")}</span>
                 </Link>
 
                 <Link
@@ -394,7 +399,7 @@ export function Navbar() {
                   className="py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25 transition-all flex items-center gap-1.5 touch-press"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Créer Commerce</span>
+                  <span>{t("Créer Commerce", "Create Store")}</span>
                 </Link>
               </>
             )}

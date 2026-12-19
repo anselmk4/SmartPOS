@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { db } from "@/lib/db/dexie-db";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { LanguageToggle } from "@/components/shared/language-toggle";
 import {
   ShieldCheck,
   Smartphone,
@@ -22,6 +24,7 @@ import {
 function VerifyOtpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useLanguage();
 
   const phoneParam = searchParams?.get("phone") || "";
   const emailParam = searchParams?.get("email") || "";
@@ -96,7 +99,7 @@ function VerifyOtpContent() {
 
   const verifyCode = async (codeToVerify: string) => {
     if (codeToVerify.length !== 6) {
-      setErrorMsg("Veuillez saisir les 6 chiffres du code");
+      setErrorMsg(t("Veuillez saisir les 6 chiffres du code", "Please enter all 6 digits of the code"));
       return;
     }
 
@@ -116,7 +119,7 @@ function VerifyOtpContent() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        setErrorMsg(data.error || "Code de confirmation incorrect");
+        setErrorMsg(data.error || t("Code de confirmation incorrect", "Incorrect verification code"));
         setIsLoading(false);
         return;
       }
@@ -155,18 +158,18 @@ function VerifyOtpContent() {
       const isPaidPlan = tenantPlan === "BASIC" || tenantPlan === "PRO" || tenantPlan === "BUSINESS";
 
       if (isPaidPlan) {
-        setSuccessMsg(`Code de confirmation validé ! Redirection vers le forfait ${tenantPlan}...`);
+        setSuccessMsg(t(`Code de confirmation validé ! Redirection vers le forfait ${tenantPlan}...`, `Verification code confirmed! Redirecting to ${tenantPlan} plan...`));
         setTimeout(() => {
           window.location.href = `/billing?plan=${tenantPlan}&checkout=true&required=true`;
         }, 900);
       } else {
-        setSuccessMsg("Commerce confirmé avec succès ! Redirection vers votre caisse...");
+        setSuccessMsg(t("Commerce confirmé avec succès ! Redirection vers votre caisse...", "Store verified successfully! Redirecting to your POS..."));
         setTimeout(() => {
           window.location.href = "/pos";
         }, 900);
       }
     } catch (err: any) {
-      setErrorMsg(err.message || "Erreur de connexion lors de la vérification");
+      setErrorMsg(err.message || t("Erreur de connexion lors de la vérification", "Connection error during verification"));
       setIsLoading(false);
     }
   };
@@ -187,14 +190,14 @@ function VerifyOtpContent() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        setErrorMsg(data.error || "Impossible de renvoyer le code");
+        setErrorMsg(data.error || t("Impossible de renvoyer le code", "Unable to resend code"));
       } else {
-        setSuccessMsg("Un nouveau code a été généré !");
+        setSuccessMsg(t("Un nouveau code a été généré !", "A new code has been sent!"));
         setResendCooldown(60);
         setTimeout(() => setSuccessMsg(null), 3500);
       }
     } catch (err: any) {
-      setErrorMsg(err.message || "Erreur lors du renvoi du code");
+      setErrorMsg(err.message || t("Erreur lors du renvoi du code", "Error resending code"));
     } finally {
       setIsResending(false);
     }
@@ -205,6 +208,10 @@ function VerifyOtpContent() {
       {/* Background Accent */}
       <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
+      <div className="flex justify-end relative z-10">
+        <LanguageToggle variant="dark" compact />
+      </div>
+
       {/* Top Header */}
       <div className="text-center space-y-2">
         <div className="w-14 h-14 rounded-2xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
@@ -212,14 +219,16 @@ function VerifyOtpContent() {
         </div>
 
         <h2 className="text-xl sm:text-2xl font-black text-white">
-          Confirmation de Compte
+          {t("Confirmation de Compte", "Account Verification")}
         </h2>
         <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
-          Nous avons envoyé un code de vérification sécurisé à 6 chiffres par{" "}
-          <b className="text-slate-200">{methodParam === "EMAIL" ? "e-mail" : "SMS"}</b> à :
+          {t(
+            <>Nous avons envoyé un code de vérification sécurisé à 6 chiffres par <b className="text-slate-200">{methodParam === "EMAIL" ? "e-mail" : "SMS"}</b> à :</>,
+            <>We sent a secure 6-digit verification code via <b className="text-slate-200">{methodParam === "EMAIL" ? "email" : "SMS"}</b> to:</>
+          )}
         </p>
         <div className="inline-block px-3 py-1 bg-slate-800 rounded-full text-xs font-mono font-bold text-blue-400 border border-slate-700">
-          {identifier || "Votre adresse"}
+          {identifier || t("Votre adresse", "Your address")}
         </div>
       </div>
 
@@ -274,11 +283,11 @@ function VerifyOtpContent() {
           {isLoading ? (
             <>
               <RefreshCw className="w-4 h-4 animate-spin" />
-              <span>Validation en cours...</span>
+              <span>{t("Validation en cours...", "Verifying...")}</span>
             </>
           ) : (
             <>
-              <span>Confirmer et Ouvrir ma Caisse</span>
+              <span>{t("Confirmer et Ouvrir ma Caisse", "Confirm & Open My POS")}</span>
               <ArrowRight className="w-4 h-4" />
             </>
           )}
@@ -287,10 +296,10 @@ function VerifyOtpContent() {
 
       {/* Resend Code Section */}
       <div className="pt-2 text-center text-xs text-slate-400 space-y-2 border-t border-slate-800/80">
-        <p>Vous n'avez pas reçu de code ?</p>
+        <p>{t("Vous n'avez pas reçu de code ?", "Didn't receive a code?")}</p>
         {resendCooldown > 0 ? (
           <p className="text-slate-500 font-mono">
-            Renvoyer un code dans <b className="text-blue-400">{resendCooldown}s</b>
+            {t("Renvoyer un code dans", "Resend code in")} <b className="text-blue-400">{resendCooldown}s</b>
           </p>
         ) : (
           <button
@@ -299,7 +308,7 @@ function VerifyOtpContent() {
             disabled={isResending}
             className="font-bold text-blue-400 hover:text-blue-300 underline underline-offset-4 transition-colors"
           >
-            {isResending ? "Renvoi en cours..." : "Renvoyer un nouveau code"}
+            {isResending ? t("Renvoi en cours...", "Resending...") : t("Renvoyer un nouveau code", "Resend new code")}
           </button>
         )}
       </div>
@@ -310,7 +319,7 @@ function VerifyOtpContent() {
           href="/auth/login"
           className="text-xs text-slate-500 hover:text-slate-300 transition-colors"
         >
-          ← Retour à la page de connexion
+          {t("← Retour à la page de connexion", "← Back to sign in")}
         </Link>
       </div>
     </div>

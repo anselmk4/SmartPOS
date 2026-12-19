@@ -6,6 +6,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_STORE_ID } from "@/lib/db/dexie-db";
 import { useSync } from "@/lib/sync/sync-context";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { PinLockScreen } from "@/components/auth/pin-lock-screen";
 import { UpgradePromptModal } from "@/components/plans/upgrade-prompt-modal";
 import ExportReportModal from "@/components/reports/export-report-modal";
@@ -44,6 +45,7 @@ type TimeRange = "HOURLY" | "7_DAYS" | "30_DAYS" | "MONTHLY";
 export default function DashboardPage() {
   const { user, tenant, store: authStore, stores, isAuthenticated, isLoading, isOwner, isManager, isCashier, isWaiter, plan, canAccess } = useAuth();
   const { formatMoney, rawCurrency } = useSync();
+  const { t, isEn } = useLanguage();
 
   const currentStoreId = authStore?.id || DEFAULT_STORE_ID;
   const currentTenantId = tenant?.id;
@@ -106,14 +108,14 @@ export default function DashboardPage() {
       <div className="flex-1 flex items-center justify-center bg-slate-100">
         <div className="text-center text-slate-400">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Chargement du tableau de bord...</p>
+          <p className="text-xs">{t("Chargement du tableau de bord...", "Loading dashboard...")}</p>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Tableau de Bord Verrouillé" />;
+    return <PinLockScreen title={t("Tableau de Bord Verrouillé", "Dashboard Locked")} />;
   }
 
   const todayStr = new Date().toISOString().split("T")[0];
@@ -228,7 +230,7 @@ export default function DashboardPage() {
         const d = new Date();
         d.setDate(d.getDate() - i);
         const dateStr = d.toISOString().split("T")[0];
-        const dayLabel = d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+        const dayLabel = d.toLocaleDateString(isEn ? "en-US" : "fr-FR", { weekday: "short", day: "numeric" });
 
         const daySalesList = sales.filter((s) => s.createdAt.startsWith(dateStr));
         const rev = daySalesList.reduce((sum, s) => sum + s.totalAmount, 0);
@@ -263,7 +265,7 @@ export default function DashboardPage() {
         const startDay = new Date(d);
         startDay.setDate(startDay.getDate() - 2);
 
-        const label = `${startDay.getDate()}-${d.getDate()} ${d.toLocaleDateString("fr-FR", { month: "short" })}`;
+        const label = `${startDay.getDate()}-${d.getDate()} ${d.toLocaleDateString(isEn ? "en-US" : "fr-FR", { month: "short" })}`;
 
         const bucketSales = sales.filter((s) => {
           const sDate = new Date(s.createdAt);
@@ -294,7 +296,9 @@ export default function DashboardPage() {
     }
 
     // MONTHLY (12 Months of the current year)
-    const monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"];
+    const monthNames = isEn
+      ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+      : ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"];
     const currentYear = now.getFullYear();
 
     return monthNames.map((mName, idx) => {
@@ -319,7 +323,7 @@ export default function DashboardPage() {
         count: mSales.length,
       };
     });
-  }, [timeRange, todaySales, sales, saleItems, expenses]);
+  }, [timeRange, todaySales, sales, saleItems, expenses, isEn]);
 
   // Max value for SVG scaling
   const maxChartValue = Math.max(
@@ -387,7 +391,7 @@ export default function DashboardPage() {
       staffMap.set(u.id, {
         id: u.id,
         name: u.name,
-        role: u.role === "OWNER" ? "Gérant Propriétaire" : u.role === "MANAGER" ? "Gérant" : u.role === "WAITER" ? "Serveur" : "Caissier",
+        role: u.role === "OWNER" ? t("Gérant Propriétaire", "Owner Manager") : u.role === "MANAGER" ? t("Gérant", "Manager") : u.role === "WAITER" ? t("Serveur", "Waiter") : t("Caissier", "Cashier"),
         count: 0,
         total: 0,
       });
@@ -398,7 +402,7 @@ export default function DashboardPage() {
       staffMap.set(user.id, {
         id: user.id,
         name: user.name,
-        role: isOwner ? "Gérant Propriétaire" : isCashier ? "Caissier Principal" : isWaiter ? "Serveur" : "Responsable Caisse",
+        role: isOwner ? t("Gérant Propriétaire", "Owner Manager") : isCashier ? t("Caissier Principal", "Head Cashier") : isWaiter ? t("Serveur", "Waiter") : t("Responsable Caisse", "Cashier Manager"),
         count: 0,
         total: 0,
       });
@@ -414,8 +418,8 @@ export default function DashboardPage() {
       } else {
         staffMap.set(sellerId, {
           id: sellerId,
-          name: s.userId ? `Utilisateur (${sellerId.slice(0, 5)})` : (user?.name || "Caisse Principale"),
-          role: "Vendeur / Caissier",
+          name: s.userId ? `${t("Utilisateur", "User")} (${sellerId.slice(0, 5)})` : (user?.name || t("Caisse Principale", "Main Register")),
+          role: t("Vendeur / Caissier", "Seller / Cashier"),
           count: 1,
           total: s.totalAmount,
         });
@@ -425,7 +429,7 @@ export default function DashboardPage() {
     const list = Array.from(staffMap.values());
     list.sort((a, b) => b.total - a.total || b.count - a.count);
     return list;
-  }, [filteredSalesForTopStats, storeUsers, user, isOwner, isCashier, isWaiter]);
+  }, [filteredSalesForTopStats, storeUsers, user, isOwner, isCashier, isWaiter, t]);
 
   // 3. Dynamic Smooth SVG Wave Path from real `chartData`
   const { wavePath, areaPath } = useMemo(() => {
@@ -477,14 +481,14 @@ export default function DashboardPage() {
       <div className="flex-1 flex items-center justify-center bg-slate-100">
         <div className="text-center text-slate-400">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Chargement du bilan financier...</p>
+          <p className="text-xs">{t("Chargement du bilan financier...", "Loading financial report...")}</p>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Bilan Financier Verrouillé" />;
+    return <PinLockScreen title={t("Bilan Financier Verrouillé", "Financial Report Locked")} />;
   }
 
   if (!isOwner && !isManager) {
@@ -494,9 +498,9 @@ export default function DashboardPage() {
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Accès Réservé au Gérant</h3>
+          <h3 className="text-base font-bold text-slate-900">{t("Accès Réservé au Gérant", "Manager Access Only")}</h3>
           <p className="text-xs text-slate-500">
-            Le bilan financier, les marges et les statistiques sont réservés au Gérant ou Manager.
+            {t("Le bilan financier, les marges et les statistiques sont réservés au Gérant ou Manager.", "Financial reports, margins, and statistics are reserved for the Owner or Manager.")}
           </p>
         </div>
       </div>
@@ -509,10 +513,10 @@ export default function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-sm">
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-            Bilan Financier & Bénéfices
+            {t("Bilan Financier & Bénéfices", "Financial Report & Profits")}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Boutique : <b className="text-slate-800">{authStore?.name || tenant?.name}</b>
+            {t("Boutique :", "Store:")} <b className="text-slate-800">{authStore?.name || tenant?.name}</b>
           </p>
         </div>
 
@@ -522,17 +526,17 @@ export default function DashboardPage() {
             className="py-2.5 px-4 rounded-2xl bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs flex items-center gap-2 border border-red-200 transition-all touch-press"
           >
             <Wallet className="w-4 h-4" />
-            <span>Gérer Dépenses</span>
+            <span>{t("Gérer Dépenses", "Manage Expenses")}</span>
           </Link>
 
           {isOwner && canAccess("canAccessCustomDeclarativeReport") && (
             <button
               onClick={() => setIsCustomAdjustedModalOpen(true)}
               className="py-2.5 px-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs flex items-center gap-1.5 border border-amber-200 transition-all touch-press"
-              title="Générer un bilan personnalisé de conformité d'exploitation (Réservé Propriétaire Pro & Business)"
+              title={t("Générer un bilan personnalisé de conformité d'exploitation (Réservé Propriétaire Pro & Business)", "Generate a custom operating compliance report (Pro & Business Owner Only)")}
             >
               <FileCheck className="w-4 h-4 text-amber-600" />
-              <span>Bilan Personnalisé</span>
+              <span>{t("Bilan Personnalisé", "Custom Report")}</span>
             </button>
           )}
 
@@ -542,7 +546,7 @@ export default function DashboardPage() {
               className="py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center gap-2 border border-indigo-200 transition-all touch-press"
             >
               <FileSpreadsheet className="w-4 h-4" />
-              <span>Export Comptable</span>
+              <span>{t("Export Comptable", "Accounting Export")}</span>
             </button>
           )}
 
@@ -551,7 +555,7 @@ export default function DashboardPage() {
             className="py-2.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-2 shadow-md shadow-blue-600/20 transition-all touch-press"
           >
             <ShoppingCart className="w-4 h-4" />
-            <span>Ouvrir Caisse</span>
+            <span>{t("Ouvrir Caisse", "Open POS")}</span>
           </Link>
         </div>
       </div>
@@ -562,10 +566,10 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Building className="w-5 h-5 text-indigo-400" />
-              <h3 className="font-extrabold text-sm sm:text-base">Consolidation Réseau Multi-Boutiques ({stores.length} Magasins)</h3>
+              <h3 className="font-extrabold text-sm sm:text-base">{t("Consolidation Réseau Multi-Boutiques", "Multi-Store Network Consolidation")} ({stores.length} {t("Magasins", "Stores")})</h3>
             </div>
             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-300 border border-indigo-500/40">
-              Business Réseau
+              {t("Business Réseau", "Business Network")}
             </span>
           </div>
 
@@ -577,7 +581,7 @@ export default function DashboardPage() {
                 <div key={s.id} className="bg-white/10 p-3 rounded-2xl border border-white/10">
                   <div className="text-slate-300 font-medium truncate">{s.name}</div>
                   <div className="text-base sm:text-lg font-black text-white mt-1">{formatMoney(rev)}</div>
-                  <div className="text-[10px] text-indigo-300">{storeSales.length} ventes aujourd'hui</div>
+                  <div className="text-[10px] text-indigo-300">{storeSales.length} {t("ventes aujourd'hui", "sales today")}</div>
                 </div>
               );
             })}
@@ -591,7 +595,7 @@ export default function DashboardPage() {
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-              Ventes (Aujourd'hui)
+              {t("Ventes (Aujourd'hui)", "Sales (Today)")}
             </span>
             <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
               <DollarSign className="w-4 h-4" />
@@ -601,7 +605,7 @@ export default function DashboardPage() {
             {formatMoney(todayRevenue)}
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            {todaySales.length} transaction{todaySales.length > 1 ? "s" : ""}
+            {todaySales.length} {isEn ? (todaySales.length > 1 ? "transactions" : "transaction") : `transaction${todaySales.length > 1 ? "s" : ""}`}
           </p>
         </div>
 
@@ -614,7 +618,7 @@ export default function DashboardPage() {
         >
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-              Marge Brute (Jour)
+              {t("Marge Brute (Jour)", "Gross Margin (Today)")}
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
@@ -626,7 +630,7 @@ export default function DashboardPage() {
               <div className="text-xl sm:text-2xl font-black text-emerald-600">
                 +{formatMoney(todayGrossProfit)}
               </div>
-              <p className="text-[11px] text-slate-500 mt-1">Ventes - Coût d'achat</p>
+              <p className="text-[11px] text-slate-500 mt-1">{t("Ventes - Coût d'achat", "Sales - Cost of Goods")}</p>
             </>
           ) : (
             <div className="py-1">
@@ -635,7 +639,7 @@ export default function DashboardPage() {
               </div>
               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 mt-1">
                 <Lock className="w-3 h-3" />
-                <span>Débloquer avec Pro</span>
+                <span>{t("Débloquer avec Pro", "Unlock with Pro")}</span>
               </span>
             </div>
           )}
@@ -645,7 +649,7 @@ export default function DashboardPage() {
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-red-200/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-red-800">
-              Dépenses (Jour)
+              {t("Dépenses (Jour)", "Expenses (Today)")}
             </span>
             <div className="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
               <Wallet className="w-4 h-4" />
@@ -658,7 +662,7 @@ export default function DashboardPage() {
             href="/expenses"
             className="text-[11px] text-red-600 font-bold hover:underline flex items-center gap-1 mt-1"
           >
-            <span>Détail des frais</span>
+            <span>{t("Détail des frais", "Expense details")}</span>
             <ArrowUpRight className="w-3 h-3" />
           </Link>
         </div>
@@ -672,7 +676,7 @@ export default function DashboardPage() {
         >
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">
-              Bénéfice Net Réel (Jour)
+              {t("Bénéfice Net Réel (Jour)", "Actual Net Profit (Today)")}
             </span>
             <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
               <Sparkles className="w-4 h-4" />
@@ -689,7 +693,7 @@ export default function DashboardPage() {
                 {todayNetProfit >= 0 ? "+" : ""}
                 {formatMoney(todayNetProfit)}
               </div>
-              <p className="text-[11px] text-slate-500 mt-1">Marge brute - Dépenses</p>
+              <p className="text-[11px] text-slate-500 mt-1">{t("Marge brute - Dépenses", "Gross Margin - Expenses")}</p>
             </>
           ) : (
             <div className="py-1">
@@ -698,7 +702,7 @@ export default function DashboardPage() {
               </div>
               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 mt-1">
                 <Lock className="w-3 h-3" />
-                <span>Débloquer avec Pro</span>
+                <span>{t("Débloquer avec Pro", "Unlock with Pro")}</span>
               </span>
             </div>
           )}
@@ -714,15 +718,15 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-extrabold text-slate-900 text-lg sm:text-xl">Évolution des Ventes</h3>
+                <h3 className="font-extrabold text-slate-900 text-lg sm:text-xl">{t("Évolution des Ventes", "Sales Trend")}</h3>
                 <p className="text-xs text-slate-400 font-medium mt-0.5">
                   {timeRange === "7_DAYS"
-                    ? "7 derniers jours (Chiffre d'Affaires)"
+                    ? t("7 derniers jours (Chiffre d'Affaires)", "Last 7 days (Revenue)")
                     : timeRange === "30_DAYS"
-                    ? "30 derniers jours (Chiffre d'Affaires)"
+                    ? t("30 derniers jours (Chiffre d'Affaires)", "Last 30 days (Revenue)")
                     : timeRange === "HOURLY"
-                    ? "Heure par heure aujourd'hui"
-                    : "Évolution annuelle"}
+                    ? t("Heure par heure aujourd'hui", "Hour by hour today")
+                    : t("Évolution annuelle", "Annual trend")}
                 </p>
               </div>
               <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-100">
@@ -734,8 +738,8 @@ export default function DashboardPage() {
             <div className="relative pt-4 pb-2">
               {/* Top/Max Y-Axis Indicator */}
               <div className="flex items-center justify-between text-[10px] font-semibold text-slate-400 pb-1">
-                <span>Ordonnée (Y) : Montants</span>
-                <span className="font-bold text-slate-600">Max : {formatMoney(Math.max(...chartData.map((d) => d.revenue), 1000))}</span>
+                <span>{t("Ordonnée (Y) : Montants", "Y-Axis: Amounts")}</span>
+                <span className="font-bold text-slate-600">{t("Max :", "Max:")} {formatMoney(Math.max(...chartData.map((d) => d.revenue), 1000))}</span>
               </div>
 
               {/* Chart Container with Gridlines & Y-Axis */}
@@ -789,12 +793,12 @@ export default function DashboardPage() {
                                 {d.label}
                               </div>
                               <div className="mt-1 space-y-0.5 text-[11px]">
-                                <div className="text-blue-400 font-bold">Ventes : {formatMoney(d.revenue)} ({d.count} fac.)</div>
+                                <div className="text-blue-400 font-bold">{t("Ventes :", "Sales:")} {formatMoney(d.revenue)} ({d.count} {t("fac.", "inv.")})</div>
                                 {canViewMargins && (
-                                  <div className="text-emerald-400 font-semibold">Marge : +{formatMoney(d.margin || 0)}</div>
+                                  <div className="text-emerald-400 font-semibold">{t("Marge :", "Margin:")} +{formatMoney(d.margin || 0)}</div>
                                 )}
                                 {d.expenses !== undefined && d.expenses > 0 && (
-                                  <div className="text-red-400 font-semibold">Dépenses : -{formatMoney(d.expenses)}</div>
+                                  <div className="text-red-400 font-semibold">{t("Dépenses :", "Expenses:")} -{formatMoney(d.expenses)}</div>
                                 )}
                               </div>
                             </div>
@@ -836,9 +840,9 @@ export default function DashboardPage() {
                   <TrendingUp className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">Total Ventes Réalisées</div>
+                  <div className="text-xs font-bold text-slate-900">{t("Total Ventes Réalisées", "Total Completed Sales")}</div>
                   <div className="text-[11px] text-slate-400 font-medium">
-                    {periodTotalSalesCount > 0 ? `${periodTotalSalesCount} facture${periodTotalSalesCount > 1 ? "s" : ""} émise${periodTotalSalesCount > 1 ? "s" : ""}` : "Aucune vente enregistrée"}
+                    {periodTotalSalesCount > 0 ? (isEn ? `${periodTotalSalesCount} invoice${periodTotalSalesCount > 1 ? "s" : ""} issued` : `${periodTotalSalesCount} facture${periodTotalSalesCount > 1 ? "s" : ""} émise${periodTotalSalesCount > 1 ? "s" : ""}`) : t("Aucune vente enregistrée", "No sales recorded")}
                   </div>
                 </div>
               </div>
@@ -855,10 +859,10 @@ export default function DashboardPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-slate-900 truncate">
-                    {bestSeller?.name || "Article Phare"}
+                    {bestSeller?.name || t("Article Phare", "Top Product")}
                   </div>
                   <div className="text-[11px] text-slate-400 font-medium truncate">
-                    {bestSeller?.totalSold ? `${bestSeller.totalSold} unités vendues (${formatMoney(bestSeller.totalRevenue)})` : "En attente de commandes"}
+                    {bestSeller?.totalSold ? `${bestSeller.totalSold} ${t("unités vendues", "units sold")} (${formatMoney(bestSeller.totalRevenue)})` : t("En attente de commandes", "Waiting for orders")}
                   </div>
                 </div>
               </div>
@@ -874,9 +878,9 @@ export default function DashboardPage() {
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">Clients & Portefeuille</div>
+                  <div className="text-xs font-bold text-slate-900">{t("Clients & Portefeuille", "Customers & Portfolio")}</div>
                   <div className="text-[11px] text-slate-400 font-medium">
-                    {customers.length > 0 ? `${customers.length} clients enregistrés` : "Comptoir passager"}
+                    {customers.length > 0 ? `${customers.length} ${t("clients enregistrés", "registered customers")}` : t("Comptoir passager", "Walk-in counter")}
                   </div>
                 </div>
               </div>
@@ -893,18 +897,18 @@ export default function DashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-extrabold text-slate-900 text-lg sm:text-xl">
-                  {topSectionView === "PRODUCTS" ? "Top Articles Vendus" : "Classement Ventes par Utilisateur"}
+                  {topSectionView === "PRODUCTS" ? t("Top Articles Vendus", "Top Selling Products") : t("Classement Ventes par Utilisateur", "Sales Ranking by Staff")}
                 </h3>
                 {topSectionView === "STAFF" && topSellersList[0]?.total > 0 && (
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-300">
-                    🏆 1er : {topSellersList[0].name}
+                    🏆 {t("1er :", "1st:")} {topSellersList[0].name}
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-400 font-medium mt-0.5">
                 {topSectionView === "PRODUCTS"
-                  ? "Classement des articles les plus vendus selon la période"
-                  : "Performance des serveurs, caissiers et gérants du commerce"}
+                  ? t("Classement des articles les plus vendus selon la période", "Ranking of best-selling products for the selected period")
+                  : t("Performance des serveurs, caissiers et gérants du commerce", "Performance of waiters, cashiers, and store managers")}
               </p>
             </div>
 
@@ -920,7 +924,7 @@ export default function DashboardPage() {
                       : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  Articles
+                  {t("Articles", "Products")}
                 </button>
                 <button
                   type="button"
@@ -931,7 +935,7 @@ export default function DashboardPage() {
                       : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  Serveurs & Caissiers
+                  {t("Serveurs & Caissiers", "Waiters & Cashiers")}
                 </button>
               </div>
 
@@ -941,10 +945,10 @@ export default function DashboardPage() {
                 onChange={(e) => setTimeRange(e.target.value as TimeRange)}
                 className="bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200/80 outline-none cursor-pointer"
               >
-                <option value="7_DAYS">Cette Semaine (7j)</option>
-                <option value="30_DAYS">Ce Mois (30j)</option>
-                <option value="HOURLY">Aujourd'hui</option>
-                <option value="MONTHLY">Année en cours</option>
+                <option value="7_DAYS">{t("Cette Semaine (7j)", "This Week (7d)")}</option>
+                <option value="30_DAYS">{t("Ce Mois (30j)", "This Month (30d)")}</option>
+                <option value="HOURLY">{t("Aujourd'hui", "Today")}</option>
+                <option value="MONTHLY">{t("Année en cours", "Current Year")}</option>
               </select>
             </div>
           </div>
@@ -956,10 +960,10 @@ export default function DashboardPage() {
                 <thead>
                   <tr className="text-slate-400 font-semibold border-b border-slate-100/80 text-[11px]">
                     <th className="pb-3 pl-1 font-semibold w-12 text-center">#</th>
-                    <th className="pb-3 font-semibold">Désignation de l'Article</th>
-                    <th className="pb-3 font-semibold">Prix Unitaire</th>
-                    <th className="pb-3 font-semibold text-center">Unités Vendues</th>
-                    <th className="pb-3 pr-1 text-right font-semibold">Chiffre d'Affaires</th>
+                    <th className="pb-3 font-semibold">{t("Désignation de l'Article", "Product Name")}</th>
+                    <th className="pb-3 font-semibold">{t("Prix Unitaire", "Unit Price")}</th>
+                    <th className="pb-3 font-semibold text-center">{t("Unités Vendues", "Units Sold")}</th>
+                    <th className="pb-3 pr-1 text-right font-semibold">{t("Chiffre d'Affaires", "Revenue")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100/70">
@@ -970,14 +974,14 @@ export default function DashboardPage() {
                       </td>
                       <td className="py-3">
                         <div className="font-bold text-slate-900">{p.name}</div>
-                        <div className="text-[10px] text-slate-400">{p.category || "Général"}</div>
+                        <div className="text-[10px] text-slate-400">{p.category || t("Général", "General")}</div>
                       </td>
                       <td className="py-3 font-mono font-medium text-slate-600">
                         {formatMoney(p.unitPrice)}
                       </td>
                       <td className="py-3 text-center">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-black bg-blue-50 text-blue-700 border border-blue-200">
-                          {p.totalSold} unité{p.totalSold > 1 ? "s" : ""}
+                          {p.totalSold} {isEn ? (p.totalSold > 1 ? "units" : "unit") : `unité${p.totalSold > 1 ? "s" : ""}`}
                         </span>
                       </td>
                       <td className="py-3 pr-1 text-right font-black text-slate-900">
@@ -988,7 +992,7 @@ export default function DashboardPage() {
                   {topProductsStats.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-6 text-center text-slate-400">
-                        Aucun article vendu pendant cette période
+                        {t("Aucun article vendu pendant cette période", "No products sold during this period")}
                       </td>
                     </tr>
                   )}
@@ -999,10 +1003,10 @@ export default function DashboardPage() {
                 <thead>
                   <tr className="text-slate-400 font-semibold border-b border-slate-100/80 text-[11px]">
                     <th className="pb-3 pl-1 font-semibold w-12 text-center">#</th>
-                    <th className="pb-3 font-semibold">Utilisateur / Serveur / Caissier</th>
-                    <th className="pb-3 font-semibold">Rôle</th>
-                    <th className="pb-3 font-semibold text-center">Nb Ventes</th>
-                    <th className="pb-3 pr-1 text-right font-semibold">Total Réalisé</th>
+                    <th className="pb-3 font-semibold">{t("Utilisateur / Serveur / Caissier", "User / Waiter / Cashier")}</th>
+                    <th className="pb-3 font-semibold">{t("Rôle", "Role")}</th>
+                    <th className="pb-3 font-semibold text-center">{t("Nb Ventes", "Sales Count")}</th>
+                    <th className="pb-3 pr-1 text-right font-semibold">{t("Total Réalisé", "Total Sales")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100/70">
@@ -1037,9 +1041,9 @@ export default function DashboardPage() {
                         </td>
                         <td className="py-3">
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            staff.role.includes("Serveur")
+                            staff.role.includes("Serveur") || staff.role.includes("Waiter")
                               ? "bg-amber-50 text-amber-800 border-amber-200"
-                              : staff.role.includes("Caissier")
+                              : staff.role.includes("Caissier") || staff.role.includes("Cashier")
                               ? "bg-purple-50 text-purple-800 border-purple-200"
                               : "bg-blue-50 text-blue-800 border-blue-200"
                           }`}>
@@ -1047,7 +1051,7 @@ export default function DashboardPage() {
                           </span>
                         </td>
                         <td className="py-3 text-center font-mono font-bold text-slate-700">
-                          {staff.count} vente{staff.count > 1 ? "s" : ""}
+                          {staff.count} {isEn ? (staff.count > 1 ? "sales" : "sale") : `vente${staff.count > 1 ? "s" : ""}`}
                         </td>
                         <td className="py-3 pr-1 text-right font-black text-slate-900">
                           {formatMoney(staff.total)}
@@ -1066,7 +1070,7 @@ export default function DashboardPage() {
       <Link
         href="/settings"
         className="fixed bottom-6 right-6 w-12 h-12 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-floating flex items-center justify-center transition-all touch-press z-40"
-        title="Paramètres & Configuration"
+        title={t("Paramètres & Configuration", "Settings & Configuration")}
       >
         <Settings className="w-5 h-5 animate-spin-slow" />
       </Link>
@@ -1077,12 +1081,12 @@ export default function DashboardPage() {
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col">
           <h3 className="font-bold text-slate-900 text-sm sm:text-base mb-3 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-blue-600" />
-            <span>Répartition des Encaissements</span>
+            <span>{t("Répartition des Encaissements", "Payment Breakdown")}</span>
           </h3>
 
           <div className="space-y-2 flex-1 justify-center flex flex-col">
             {[
-              { label: "Espèces (Cash)", amount: paymentBreakdown.CASH, color: "bg-blue-600" },
+              { label: t("Espèces (Cash)", "Cash"), amount: paymentBreakdown.CASH, color: "bg-blue-600", isCash: true },
               { label: "M-Pesa (Vodacom)", amount: paymentBreakdown.MPESA, color: "bg-red-600" },
               { label: "Airtel Money", amount: paymentBreakdown.AIRTEL_MONEY, color: "bg-rose-600" },
               { label: "Orange Money", amount: paymentBreakdown.ORANGE_MONEY, color: "bg-orange-500" },
@@ -1090,7 +1094,7 @@ export default function DashboardPage() {
               { label: "IlliCo Cash (Rawbank)", amount: paymentBreakdown.ILLICOCASH, color: "bg-sky-600" },
               { label: "Equity BCDC", amount: paymentBreakdown.EQUITY_BCDC, color: "bg-amber-700" },
               { label: "Pepele Mobile (TMB)", amount: paymentBreakdown.PEPELE_MOBILE, color: "bg-emerald-600" },
-            ].filter((m) => m.amount > 0 || m.label === "Espèces (Cash)").map((m) => {
+            ].filter((m) => m.amount > 0 || m.isCash).map((m) => {
               const pct = todayCashCollected > 0 ? Math.round((m.amount / todayCashCollected) * 100) : 0;
               return (
                 <div key={m.label} className="bg-slate-50 p-2.5 rounded-2xl border border-slate-100">
@@ -1112,13 +1116,13 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <span>Articles en Rupture Proche</span>
+              <span>{t("Articles en Rupture Proche", "Low Stock Products")}</span>
             </h3>
             <Link
               href="/inventory"
               className="text-xs text-blue-600 font-bold hover:underline flex items-center gap-0.5"
             >
-              <span>Voir tout</span>
+              <span>{t("Voir tout", "View all")}</span>
               <ArrowUpRight className="w-3 h-3" />
             </Link>
           </div>
@@ -1127,8 +1131,8 @@ export default function DashboardPage() {
             {lowStockItems.length === 0 ? (
               <div className="h-full min-h-[160px] flex flex-col items-center justify-center text-slate-400 text-center">
                 <CheckCircle2 className="w-8 h-8 text-blue-500 mb-1" />
-                <p className="text-xs font-medium text-slate-700">Stock optimal</p>
-                <p className="text-[11px]">Aucun article sous le seuil d'alerte</p>
+                <p className="text-xs font-medium text-slate-700">{t("Stock optimal", "Optimal stock")}</p>
+                <p className="text-[11px]">{t("Aucun article sous le seuil d'alerte", "No items below alert threshold")}</p>
               </div>
             ) : (
               lowStockItems.map((p) => (
@@ -1141,7 +1145,7 @@ export default function DashboardPage() {
                     <div className="text-[11px] text-slate-500">{formatMoney(p.unitPrice)}</div>
                   </div>
                   <span className="text-xs font-black text-amber-800 bg-amber-200/80 px-2 py-0.5 rounded-lg whitespace-nowrap">
-                    Reste : {p.stockQuantity}
+                    {t("Reste :", "Left:")} {p.stockQuantity}
                   </span>
                 </div>
               ))
@@ -1154,28 +1158,28 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">
-                Compte de Résultat (Mois)
+                {t("Compte de Résultat (Mois)", "Income Statement (Month)")}
               </span>
               <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded-full text-slate-300">
-                {new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+                {new Date().toLocaleDateString(isEn ? "en-US" : "fr-FR", { month: "long", year: "numeric" })}
               </span>
             </div>
 
             <div className="space-y-2 text-xs pt-1">
               <div className="flex justify-between py-1 border-b border-white/10">
-                <span className="text-slate-300">Chiffre d'Affaires Brut</span>
+                <span className="text-slate-300">{t("Chiffre d'Affaires Brut", "Gross Revenue")}</span>
                 <span className="font-bold text-white">{formatMoney(monthRevenue)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/10">
-                <span className="text-slate-300">Marge Brute Générée</span>
+                <span className="text-slate-300">{t("Marge Brute Générée", "Gross Margin Generated")}</span>
                 <span className="font-bold text-emerald-400">+{formatMoney(monthGrossProfit)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/10">
-                <span className="text-slate-300">Total Dépenses d'Exploitation</span>
+                <span className="text-slate-300">{t("Total Dépenses d'Exploitation", "Total Operating Expenses")}</span>
                 <span className="font-bold text-red-400">-{formatMoney(monthExpensesTotal)}</span>
               </div>
               <div className="flex justify-between pt-2">
-                <span className="font-extrabold text-sm text-white">Résultat Net Réel</span>
+                <span className="font-extrabold text-sm text-white">{t("Résultat Net Réel", "Actual Net Profit")}</span>
                 <span className={`font-black text-base ${monthNetProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
                   {monthNetProfit >= 0 ? "+" : ""}{formatMoney(monthNetProfit)}
                 </span>
@@ -1188,7 +1192,7 @@ export default function DashboardPage() {
               href="/expenses"
               className="text-xs font-bold text-white bg-slate-700 hover:bg-slate-600 px-3.5 py-2 rounded-xl transition-all"
             >
-              Gérer Dépenses →
+              {t("Gérer Dépenses →", "Manage Expenses →")}
             </Link>
           </div>
         </div>
@@ -1199,28 +1203,28 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
             <Receipt className="w-5 h-5 text-blue-600" />
-            <span>Dernières Ventes Réalisées</span>
+            <span>{t("Dernières Ventes Réalisées", "Recent Sales")}</span>
           </h3>
-          <span className="text-xs text-slate-500">{sales.length} ventes enregistrées</span>
+          <span className="text-xs text-slate-500">{sales.length} {t("ventes enregistrées", "sales recorded")}</span>
         </div>
 
         {sales.length === 0 ? (
           <div className="text-center py-8 text-slate-400">
             <ShoppingCart className="w-10 h-10 stroke-1 mx-auto mb-2 text-slate-300" />
-            <p className="text-sm font-semibold text-slate-700">Aucune vente enregistrée pour l'instant</p>
-            <p className="text-xs text-slate-400 mt-0.5">Accédez à la caisse pour réaliser votre première vente</p>
+            <p className="text-sm font-semibold text-slate-700">{t("Aucune vente enregistrée pour l'instant", "No sales recorded yet")}</p>
+            <p className="text-xs text-slate-400 mt-0.5">{t("Accédez à la caisse pour réaliser votre première vente", "Go to the POS register to make your first sale")}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider text-[10px]">
-                  <th className="pb-2 font-semibold">N° Reçu</th>
-                  <th className="pb-2 font-semibold">Date & Heure</th>
-                  <th className="pb-2 font-semibold">Mode de Paiement</th>
-                  <th className="pb-2 font-semibold text-right">Total</th>
-                  <th className="pb-2 font-semibold text-right">Payé</th>
-                  <th className="pb-2 font-semibold text-right">Dette</th>
+                  <th className="pb-2 font-semibold">{t("N° Reçu", "Receipt #")}</th>
+                  <th className="pb-2 font-semibold">{t("Date & Heure", "Date & Time")}</th>
+                  <th className="pb-2 font-semibold">{t("Mode de Paiement", "Payment Method")}</th>
+                  <th className="pb-2 font-semibold text-right">{t("Total", "Total")}</th>
+                  <th className="pb-2 font-semibold text-right">{t("Payé", "Paid")}</th>
+                  <th className="pb-2 font-semibold text-right">{t("Dette", "Debt")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1230,8 +1234,8 @@ export default function DashboardPage() {
                       {s.receiptNumber || s.id.slice(0, 8)}
                     </td>
                     <td className="py-3 text-slate-500">
-                      {new Date(s.createdAt).toLocaleDateString("fr-FR")} à{" "}
-                      {new Date(s.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                      {new Date(s.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR")} {t("à", "at")}{" "}
+                      {new Date(s.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", { hour: "2-digit", minute: "2-digit" })}
                     </td>
                     <td className="py-3">
                       <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-[10px]">
@@ -1265,14 +1269,14 @@ export default function DashboardPage() {
       <UpgradePromptModal
         isOpen={isUpgradeModalOpen}
         onClose={() => setIsUpgradeModalOpen(false)}
-        title="Calcul Automatique des Marges & Bénéfices"
-        description="Le calcul en temps réel de votre bénéfice net et des marges réalisées sur chaque article est réservé au forfait Commerçant Pro."
+        title={t("Calcul Automatique des Marges & Bénéfices", "Automatic Margin & Profit Calculation")}
+        description={t("Le calcul en temps réel de votre bénéfice net et des marges réalisées sur chaque article est réservé au forfait Commerçant Pro.", "Real-time calculation of your net profit and margins per product is reserved for the Pro Merchant plan.")}
         targetPlan="PRO"
         features={[
-          "Calcul automatique de la marge brute et nette",
-          "Suivi des bénéfices réalisés par jour, semaine et mois",
-          "Supervision gérant sur smartphone à distance",
-          "Ventes et caisse illimitées",
+          t("Calcul automatique de la marge brute et nette", "Automatic gross and net margin calculation"),
+          t("Suivi des bénéfices réalisés par jour, semaine et mois", "Track profits by day, week, and month"),
+          t("Supervision gérant sur smartphone à distance", "Remote manager monitoring on smartphone"),
+          t("Ventes et caisse illimitées", "Unlimited sales and POS registers"),
         ]}
       />
 

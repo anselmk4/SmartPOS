@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { adminFetch } from "@/lib/admin/admin-api";
 import { PaginationControl } from "@/components/shared/pagination-control";
 import type { UserRole } from "@/lib/shared/types";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   Users as UsersIcon,
   Search,
@@ -50,6 +51,7 @@ interface SimpleTenant {
 }
 
 export default function AdminUsersPage() {
+  const { t } = useLanguage();
   const [users, setUsers] = useState<UserWithTenant[]>([]);
   const [tenants, setTenants] = useState<SimpleTenant[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,19 +103,19 @@ export default function AdminUsersPage() {
       if (usersRes.success && Array.isArray(usersRes.data)) {
         setUsers(usersRes.data);
       } else {
-        setError(usersRes.error || "Erreur lors du chargement des utilisateurs");
+        setError(usersRes.error || t("Erreur lors du chargement des utilisateurs", "Error loading users"));
       }
 
       if (tenantsRes.success && Array.isArray(tenantsRes.data)) {
         setTenants(tenantsRes.data);
       }
     } catch (err: any) {
-      setError(err.message || "Erreur réseau");
+      setError(err.message || t("Erreur réseau", "Network error"));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadData();
@@ -183,10 +185,10 @@ export default function AdminUsersPage() {
 
     if (res.success) {
       setIsAddUserModalOpen(false);
-      showToast(`Utilisateur "${formName}" ajouté avec succès dans Supabase.`);
+      showToast(t(`Utilisateur "${formName}" ajouté avec succès dans Supabase.`, `User "${formName}" added successfully in Supabase.`));
       loadData();
     } else {
-      alert(res.error || "Erreur lors de la création");
+      alert(res.error || t("Erreur lors de la création", "Error creating user"));
     }
   };
 
@@ -206,10 +208,10 @@ export default function AdminUsersPage() {
 
     if (res.success) {
       setIsPinModalOpen(false);
-      showToast(`Code PIN de "${selectedUser.name}" mis à jour dans Supabase.`);
+      showToast(t(`Code PIN de "${selectedUser.name}" mis à jour dans Supabase.`, `PIN code for "${selectedUser.name}" updated in Supabase.`));
       loadData();
     } else {
-      alert(res.error || "Erreur lors de la mise à jour du code PIN");
+      alert(res.error || t("Erreur lors de la mise à jour du code PIN", "Error updating PIN code"));
     }
   };
 
@@ -233,17 +235,17 @@ export default function AdminUsersPage() {
 
     if (res.success) {
       setIsEditUserModalOpen(false);
-      showToast(`Utilisateur "${formName}" mis à jour dans Supabase.`);
+      showToast(t(`Utilisateur "${formName}" mis à jour dans Supabase.`, `User "${formName}" updated in Supabase.`));
       loadData();
     } else {
-      alert(res.error || "Erreur lors de la mise à jour");
+      alert(res.error || t("Erreur lors de la mise à jour", "Error updating user"));
     }
   };
 
   const handleToggleUserStatus = async (u: UserWithTenant) => {
     const nextStatus = !u.isActive;
-    const action = nextStatus ? "activer" : "désactiver";
-    if (!confirm(`Voulez-vous ${action} l'utilisateur "${u.name}" dans Supabase ?`)) return;
+    const action = nextStatus ? t("activer", "activate") : t("désactiver", "deactivate");
+    if (!confirm(t(`Voulez-vous ${action} l'utilisateur "${u.name}" dans Supabase ?`, `Do you want to ${action} user "${u.name}" in Supabase?`))) return;
 
     const res = await adminFetch("/api/v1/admin/users", {
       method: "PUT",
@@ -254,25 +256,25 @@ export default function AdminUsersPage() {
     });
 
     if (res.success) {
-      showToast(`Utilisateur "${u.name}" ${nextStatus ? "activé" : "désactivé"}.`);
+      showToast(t(`Utilisateur "${u.name}" ${nextStatus ? "activé" : "désactivé"}.`, `User "${u.name}" ${nextStatus ? "activated" : "deactivated"}.`));
       loadData();
     } else {
-      alert(res.error || "Erreur lors du changement de statut");
+      alert(res.error || t("Erreur lors du changement de statut", "Error changing status"));
     }
   };
 
   const handleDeleteUser = async (u: UserWithTenant) => {
-    if (!confirm(`Voulez-vous supprimer définitivement l'utilisateur "${u.name}" de Supabase ?`)) return;
+    if (!confirm(t(`Voulez-vous supprimer définitivement l'utilisateur "${u.name}" de Supabase ?`, `Do you want to permanently delete user "${u.name}" from Supabase?`))) return;
 
     const res = await adminFetch(`/api/v1/admin/users?id=${u.id}`, {
       method: "DELETE",
     });
 
     if (res.success) {
-      showToast(res.message || `Utilisateur "${u.name}" supprimé.`);
+      showToast(res.message || t(`Utilisateur "${u.name}" supprimé.`, `User "${u.name}" deleted.`));
       loadData();
     } else {
-      alert(res.error || "Erreur lors de la suppression");
+      alert(res.error || t("Erreur lors de la suppression", "Error deleting user"));
     }
   };
 
@@ -291,13 +293,13 @@ export default function AdminUsersPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-bold mb-2">
             <Database className="w-3.5 h-3.5" />
-            <span>Table `users` Supabase PostgreSQL</span>
+            <span>{t("Table `users` Supabase PostgreSQL", "Supabase PostgreSQL `users` Table")}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-white">
-            Gestion des Utilisateurs & Caissiers ({users.length})
+            {t("Gestion des Utilisateurs & Caissiers", "Users & Cashiers Management")} ({users.length})
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Supervision des accès caisse, réinitialisation des codes PIN et attribution des rôles.
+            {t("Supervision des accès caisse, réinitialisation des codes PIN et attribution des rôles.", "POS access supervision, PIN code resets, and role assignment.")}
           </p>
         </div>
 
@@ -309,7 +311,7 @@ export default function AdminUsersPage() {
             }}
             disabled={isRefreshing}
             className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors border border-slate-700"
-            title="Rafraîchir les données"
+            title={t("Rafraîchir les données", "Refresh data")}
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-blue-400" : ""}`} />
           </button>
@@ -319,7 +321,7 @@ export default function AdminUsersPage() {
             className="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-blue-600/30 transition-all touch-press"
           >
             <Plus className="w-4 h-4" />
-            <span>Ajouter un Utilisateur</span>
+            <span>{t("Ajouter un Utilisateur", "Add User")}</span>
           </button>
         </div>
       </div>
@@ -330,7 +332,7 @@ export default function AdminUsersPage() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Rechercher par nom, téléphone, email..."
+            placeholder={t("Rechercher par nom, téléphone, email...", "Search by name, phone, email...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-slate-800 border border-slate-700/80 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
@@ -352,10 +354,10 @@ export default function AdminUsersPage() {
             onChange={(e) => setTenantFilter(e.target.value)}
             className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">Toutes les Boutiques</option>
-            {tenants.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+            <option value="ALL">{t("Toutes les Boutiques", "All Stores")}</option>
+            {tenants.map((ten) => (
+              <option key={ten.id} value={ten.id}>
+                {ten.name}
               </option>
             ))}
           </select>
@@ -366,11 +368,11 @@ export default function AdminUsersPage() {
             onChange={(e) => setRoleFilter(e.target.value)}
             className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">Tous les Rôles</option>
-            <option value="OWNER">Gérant / Propriétaire</option>
-            <option value="MANAGER">Superviseur / Manager</option>
-            <option value="CASHIER">Caissier(ère)</option>
-            <option value="WAITER">Serveur(se) / Waiter</option>
+            <option value="ALL">{t("Tous les Rôles", "All Roles")}</option>
+            <option value="OWNER">{t("Gérant / Propriétaire", "Manager / Owner")}</option>
+            <option value="MANAGER">{t("Superviseur / Manager", "Supervisor / Manager")}</option>
+            <option value="CASHIER">{t("Caissier(ère)", "Cashier")}</option>
+            <option value="WAITER">{t("Serveur(se) / Waiter", "Waiter / Server")}</option>
           </select>
         </div>
       </div>
@@ -379,7 +381,7 @@ export default function AdminUsersPage() {
       {isLoading && (
         <div className="text-center py-12">
           <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs text-slate-400 font-mono">Chargement des utilisateurs depuis Supabase...</p>
+          <p className="text-xs text-slate-400 font-mono">{t("Chargement des utilisateurs depuis Supabase...", "Loading users from Supabase...")}</p>
         </div>
       )}
 
@@ -391,7 +393,7 @@ export default function AdminUsersPage() {
             <span>{error}</span>
           </div>
           <button onClick={loadData} className="font-bold underline hover:text-white">
-            Réessayer
+            {t("Réessayer", "Retry")}
           </button>
         </div>
       )}
@@ -403,13 +405,13 @@ export default function AdminUsersPage() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase text-slate-500 tracking-wider">
-                  <th className="px-4 py-3">Utilisateur</th>
-                  <th className="px-4 py-3">Boutique</th>
-                  <th className="px-4 py-3">Rôle</th>
-                  <th className="px-4 py-3">Code PIN</th>
-                  <th className="px-4 py-3">Statut</th>
-                  <th className="px-4 py-3">Créé le</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3">{t("Utilisateur", "User")}</th>
+                  <th className="px-4 py-3">{t("Boutique", "Store")}</th>
+                  <th className="px-4 py-3">{t("Rôle", "Role")}</th>
+                  <th className="px-4 py-3">{t("Code PIN", "PIN Code")}</th>
+                  <th className="px-4 py-3">{t("Statut", "Status")}</th>
+                  <th className="px-4 py-3">{t("Créé le", "Created")}</th>
+                  <th className="px-4 py-3 text-right">{t("Actions", "Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -417,8 +419,8 @@ export default function AdminUsersPage() {
                   <tr>
                     <td colSpan={7} className="text-center py-12 text-slate-400">
                       <UsersIcon className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                      <p className="font-bold text-sm">Aucun utilisateur trouvé</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Modifiez vos critères de recherche.</p>
+                      <p className="font-bold text-sm">{t("Aucun utilisateur trouvé", "No users found")}</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">{t("Modifiez vos critères de recherche.", "Adjust your search criteria.")}</p>
                     </td>
                   </tr>
                 ) : (
@@ -441,7 +443,7 @@ export default function AdminUsersPage() {
 
                       <td className="px-4 py-3.5">
                         <span className="font-semibold text-slate-800 block text-xs">
-                          {u.tenant?.name || "Boutique inconnue"}
+                          {u.tenant?.name || t("Boutique inconnue", "Unknown store")}
                         </span>
                         <span className="text-[10px] text-slate-500 font-mono inline-block max-w-[140px] truncate" title={u.tenantId}>
                           ID: {u.tenantId.substring(0, 8)}...
@@ -461,12 +463,12 @@ export default function AdminUsersPage() {
                           }`}
                         >
                           {u.role === "OWNER"
-                            ? "Propriétaire"
+                            ? t("Propriétaire", "Owner")
                             : u.role === "MANAGER"
-                            ? "Superviseur"
+                            ? t("Superviseur", "Supervisor")
                             : u.role === "WAITER"
-                            ? "Serveur(se)"
-                            : "Caissier"}
+                            ? t("Serveur(se)", "Waiter")
+                            : t("Caissier", "Cashier")}
                         </span>
                       </td>
 
@@ -479,7 +481,7 @@ export default function AdminUsersPage() {
                           <button
                             onClick={() => handleOpenPin(u)}
                             className="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200 transition-colors"
-                            title="Modifier le code PIN"
+                            title={t("Modifier le code PIN", "Edit PIN code")}
                           >
                             <KeyRound className="w-3.5 h-3.5 text-blue-600" />
                           </button>
@@ -495,7 +497,7 @@ export default function AdminUsersPage() {
                               : "bg-rose-500/20 text-rose-400 hover:bg-rose-500/30"
                           }`}
                         >
-                          {u.isActive ? "Actif" : "Désactivé"}
+                          {u.isActive ? t("Actif", "Active") : t("Désactivé", "Disabled")}
                         </button>
                       </td>
 
@@ -504,7 +506,7 @@ export default function AdminUsersPage() {
                           <button
                             onClick={() => handleOpenEdit(u)}
                             className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-                            title="Modifier l'utilisateur"
+                            title={t("Modifier l'utilisateur", "Edit user")}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -512,7 +514,7 @@ export default function AdminUsersPage() {
                           <button
                             onClick={() => handleDeleteUser(u)}
                             className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
-                            title="Supprimer définitivement"
+                            title={t("Supprimer définitivement", "Permanently delete")}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -540,7 +542,7 @@ export default function AdminUsersPage() {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="font-bold text-white text-base">Nouvel Utilisateur Caissier</h3>
+              <h3 className="font-bold text-white text-base">{t("Nouvel Utilisateur Caissier", "New Cashier User")}</h3>
               <button
                 onClick={() => setIsAddUserModalOpen(false)}
                 className="text-slate-400 hover:text-white p-1"
@@ -551,23 +553,23 @@ export default function AdminUsersPage() {
 
             <form onSubmit={handleCreateUserSubmit} className="space-y-3">
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Boutique d'Affiliation *</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Boutique d'Affiliation *", "Affiliated Store *")}</label>
                 <select
                   required
                   value={formTenantId}
                   onChange={(e) => setFormTenantId(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                 >
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
+                  {tenants.map((ten) => (
+                    <option key={ten.id} value={ten.id}>
+                      {ten.name}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Nom Complet *</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Nom Complet *", "Full Name *")}</label>
                 <input
                   type="text"
                   required
@@ -580,7 +582,7 @@ export default function AdminUsersPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Téléphone</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Téléphone", "Phone")}</label>
                   <input
                     type="text"
                     value={formPhone}
@@ -590,22 +592,22 @@ export default function AdminUsersPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Rôle</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Rôle", "Role")}</label>
                   <select
                     value={formRole}
                     onChange={(e) => setFormRole(e.target.value as UserRole)}
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   >
-                    <option value="WAITER">Serveur(se) / Waiter</option>
-                    <option value="CASHIER">Caissier(ère)</option>
+                    <option value="WAITER">{t("Serveur(se) / Waiter", "Waiter / Server")}</option>
+                    <option value="CASHIER">{t("Caissier(ère)", "Cashier")}</option>
                     <option value="MANAGER">Manager</option>
-                    <option value="OWNER">Propriétaire</option>
+                    <option value="OWNER">{t("Propriétaire", "Owner")}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Email (optionnel)</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Email (optionnel)", "Email (optional)")}</label>
                 <input
                   type="email"
                   placeholder="jean@gmail.com"
@@ -617,7 +619,7 @@ export default function AdminUsersPage() {
 
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">
-                  Code PIN de Connexion (4 chiffres) *
+                  {t("Code PIN de Connexion (4 chiffres) *", "Login PIN Code (4 digits) *")}
                 </label>
                 <input
                   type="password"
@@ -635,14 +637,14 @@ export default function AdminUsersPage() {
                   onClick={() => setIsAddUserModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow-lg"
                 >
-                  {isSubmitting ? "Création..." : "Créer dans Supabase"}
+                  {isSubmitting ? t("Création...", "Creating...") : t("Créer dans Supabase", "Create in Supabase")}
                 </button>
               </div>
             </form>
@@ -657,7 +659,7 @@ export default function AdminUsersPage() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-blue-400" />
-                <h3 className="font-bold text-white text-base">Modifier le Code PIN</h3>
+                <h3 className="font-bold text-white text-base">{t("Modifier le Code PIN", "Edit PIN Code")}</h3>
               </div>
               <button
                 onClick={() => setIsPinModalOpen(false)}
@@ -669,7 +671,7 @@ export default function AdminUsersPage() {
 
             <form onSubmit={handleUpdatePinSubmit} className="space-y-3">
               <p className="text-xs text-slate-400">
-                Nouveau code PIN de caisse pour <b className="text-white">{selectedUser.name}</b> :
+                {t("Nouveau code PIN de caisse pour", "New POS PIN code for")} <b className="text-white">{selectedUser.name}</b> :
               </p>
 
               <div>
@@ -690,14 +692,14 @@ export default function AdminUsersPage() {
                   onClick={() => setIsPinModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow-lg"
                 >
-                  {isSubmitting ? "Enregistrement..." : "Valider le PIN"}
+                  {isSubmitting ? t("Enregistrement...", "Saving...") : t("Valider le PIN", "Confirm PIN")}
                 </button>
               </div>
             </form>
@@ -710,7 +712,7 @@ export default function AdminUsersPage() {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="font-bold text-white text-base">Modifier {selectedUser.name}</h3>
+              <h3 className="font-bold text-white text-base">{t("Modifier", "Edit")} {selectedUser.name}</h3>
               <button
                 onClick={() => setIsEditUserModalOpen(false)}
                 className="text-slate-400 hover:text-white p-1"
@@ -721,22 +723,22 @@ export default function AdminUsersPage() {
 
             <form onSubmit={handleEditUserSubmit} className="space-y-3">
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Boutique d'Affiliation</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Boutique d'Affiliation", "Affiliated Store")}</label>
                 <select
                   value={formTenantId}
                   onChange={(e) => setFormTenantId(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                 >
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
+                  {tenants.map((ten) => (
+                    <option key={ten.id} value={ten.id}>
+                      {ten.name}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Nom Complet</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Nom Complet", "Full Name")}</label>
                 <input
                   type="text"
                   required
@@ -748,7 +750,7 @@ export default function AdminUsersPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Téléphone</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Téléphone", "Phone")}</label>
                   <input
                     type="text"
                     value={formPhone}
@@ -758,16 +760,16 @@ export default function AdminUsersPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Rôle</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Rôle", "Role")}</label>
                   <select
                     value={formRole}
                     onChange={(e) => setFormRole(e.target.value as UserRole)}
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   >
-                    <option value="WAITER">Serveur(se) / Waiter</option>
-                    <option value="CASHIER">Caissier(ère)</option>
+                    <option value="WAITER">{t("Serveur(se) / Waiter", "Waiter / Server")}</option>
+                    <option value="CASHIER">{t("Caissier(ère)", "Cashier")}</option>
                     <option value="MANAGER">Manager</option>
-                    <option value="OWNER">Propriétaire</option>
+                    <option value="OWNER">{t("Propriétaire", "Owner")}</option>
                   </select>
                 </div>
               </div>
@@ -788,14 +790,14 @@ export default function AdminUsersPage() {
                   onClick={() => setIsEditUserModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white"
                 >
-                  {isSubmitting ? "Enregistrement..." : "Sauvegarder"}
+                  {isSubmitting ? t("Enregistrement...", "Saving...") : t("Sauvegarder", "Save")}
                 </button>
               </div>
             </form>

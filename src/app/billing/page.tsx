@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useSync } from "@/lib/sync/sync-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db/dexie-db";
 import { PawaPayModal } from "@/components/billing/pawapay-modal";
@@ -47,6 +48,7 @@ import {
 function BillingPageContent() {
   const { tenant, isOwner, updateTenantPlan, cancelSubscription } = useAuth();
   const { formatMoney, rawCurrency } = useSync();
+  const { t, isEn } = useLanguage();
   const searchParams = useSearchParams();
 
   const planParam = searchParams?.get("plan") as SubscriptionPlan | null;
@@ -144,113 +146,198 @@ function BillingPageContent() {
   const plans = [
     {
       id: "FREE" as SubscriptionPlan,
-      name: "Découverte (Essai 7j)",
+      name: t("Découverte (Essai 7j)", "Discovery (7-Day Trial)"),
       priceInfo: getPlanPriceInfo("FREE", displayCurrency),
-      badge: isTrialExpired ? "Essai 7j expiré" : `Essai 7 jours (${trialDaysRemaining}j restants)`,
-      features: [
-        "Accessible gratuitement pendant 7 jours",
-        "1 Caisse tactile locale (100% Hors-ligne)",
-        "100 ventes par mois",
-        "Carnet de dettes (max 10 clients)",
-        "Export comptable Excel (CSV) & PDF",
-        "Factures en attente & Additions",
-        "Paiement d'un forfait requis après 7 jours",
-      ],
+      badge: isTrialExpired
+        ? t("Essai 7j expiré", "7-day trial expired")
+        : isEn
+        ? `7-day trial (${trialDaysRemaining}d left)`
+        : `Essai 7 jours (${trialDaysRemaining}j restants)`,
+      features: isEn
+        ? [
+            "Free access for 7 days",
+            "1 local touch POS register (100% Offline)",
+            "100 sales per month",
+            "Debt ledger (max 10 customers)",
+            "Excel (CSV) & PDF accounting export",
+            "Pending invoices & Tabs",
+            "Plan payment required after 7 days",
+          ]
+        : [
+            "Accessible gratuitement pendant 7 jours",
+            "1 Caisse tactile locale (100% Hors-ligne)",
+            "100 ventes par mois",
+            "Carnet de dettes (max 10 clients)",
+            "Export comptable Excel (CSV) & PDF",
+            "Factures en attente & Additions",
+            "Paiement d'un forfait requis après 7 jours",
+          ],
       color: isTrialExpired ? "border-rose-300 bg-rose-50/20" : "border-slate-200",
       btnColor: isTrialExpired ? "bg-slate-300 text-slate-500 cursor-not-allowed" : "bg-slate-800 text-white hover:bg-slate-700",
     },
     {
       id: "BASIC" as SubscriptionPlan,
-      name: "Commerçant Basic",
+      name: t("Commerçant Basic", "Merchant Basic"),
       priceInfo: getPlanPriceInfo("BASIC", displayCurrency),
-      badge: "Accessible & Efficace",
+      badge: t("Accessible & Efficace", "Accessible & Efficient"),
       popular: false,
-      features: [
-        "1 000 ventes par mois",
-        "Création d'articles en masse (grille rapide)",
-        "Jusqu'à 10 Caisses & Caissiers (PIN)",
-        "Carnet de dettes (100 clients)",
-        "Relances WhatsApp en 1 clic",
-        "Sauvegarde Cloud automatique continue",
-        "Clôture de caisse quotidienne (Ticket Z)",
-        "Export des rapports comptables complets",
-      ],
+      features: isEn
+        ? [
+            "1,000 sales per month",
+            "Bulk item creation (quick grid)",
+            "Up to 10 Registers & Cashiers (PIN)",
+            "Debt ledger (100 customers)",
+            "1-click WhatsApp reminders",
+            "Continuous automatic Cloud backup",
+            "Daily register closing (Z-Report)",
+            "Full accounting report exports",
+          ]
+        : [
+            "1 000 ventes par mois",
+            "Création d'articles en masse (grille rapide)",
+            "Jusqu'à 10 Caisses & Caissiers (PIN)",
+            "Carnet de dettes (100 clients)",
+            "Relances WhatsApp en 1 clic",
+            "Sauvegarde Cloud automatique continue",
+            "Clôture de caisse quotidienne (Ticket Z)",
+            "Export des rapports comptables complets",
+          ],
       color: "border-emerald-400 bg-emerald-50/20",
       btnColor: "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/30",
     },
     {
       id: "PRO" as SubscriptionPlan,
-      name: "Commerçant Pro",
+      name: t("Commerçant Pro", "Merchant Pro"),
       priceInfo: getPlanPriceInfo("PRO", displayCurrency),
-      badge: "Le plus populaire",
+      badge: t("Le plus populaire", "Most Popular"),
       popular: true,
-      features: [
-        "Ventes et caisse illimitées (sans quota)",
-        "Création d'articles en masse & grille rapide",
-        "Caisses et caissiers illimités (PIN dédié)",
-        "Carnet de dettes clients illimité",
-        "Bilan Personnalisé & Synthèse Fiscale A4",
-        "Tarifs Dynamiques (Soirée Karaoké & Promos)",
-        "Factures en attente & Additions serveurs",
-        "Filtres de dates & Classement du personnel",
-        "Calcul des marges nettes & bénéfice en direct",
-        "Supervision gérant à distance sur smartphone",
-        "Sauvegarde Cloud continue & Ticket Z avancé",
-      ],
+      features: isEn
+        ? [
+            "Unlimited sales & registers (no quota)",
+            "Bulk item creation & quick grid",
+            "Unlimited registers & cashiers (dedicated PIN)",
+            "Unlimited customer debt ledger",
+            "Custom Balance Sheet & A4 Tax Summary",
+            "Dynamic Pricing (Karaoke Night & Promos)",
+            "Pending invoices & Waiter tabs",
+            "Date filters & Staff ranking",
+            "Live net margin & profit calculation",
+            "Remote manager supervision on smartphone",
+            "Continuous Cloud backup & advanced Z-Report",
+          ]
+        : [
+            "Ventes et caisse illimitées (sans quota)",
+            "Création d'articles en masse & grille rapide",
+            "Caisses et caissiers illimités (PIN dédié)",
+            "Carnet de dettes clients illimité",
+            "Bilan Personnalisé & Synthèse Fiscale A4",
+            "Tarifs Dynamiques (Soirée Karaoké & Promos)",
+            "Factures en attente & Additions serveurs",
+            "Filtres de dates & Classement du personnel",
+            "Calcul des marges nettes & bénéfice en direct",
+            "Supervision gérant à distance sur smartphone",
+            "Sauvegarde Cloud continue & Ticket Z avancé",
+          ],
       color: "border-blue-500 ring-2 ring-blue-500/20 shadow-xl",
       btnColor: "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/30",
     },
     {
       id: "BUSINESS" as SubscriptionPlan,
-      name: "Business Multi-Magasins",
+      name: t("Business Multi-Magasins", "Business Multi-Store"),
       priceInfo: getPlanPriceInfo("BUSINESS", displayCurrency),
-      badge: "Réseaux & Dépôts",
-      features: [
-        "Tout le forfait Pro inclus",
-        "Multi-Commerces & Dépôts (jusqu'à 10)",
-        "Gestion de la Paie & Bulletins de Salaire",
-        "Gestion des Congés & Absences personnel",
-        "Bilan Personnalisé consolidé & Déclaration A4",
-        "Transferts de stocks inter-magasins traçables",
-        "Gérants de boutiques dédiés avec PIN",
-        "Consolidation réseau en temps réel",
-        "Support technique prioritaire WhatsApp dédié",
-      ],
+      badge: t("Réseaux & Dépôts", "Networks & Warehouses"),
+      features: isEn
+        ? [
+            "Everything in the Pro plan included",
+            "Multi-Stores & Warehouses (up to 10)",
+            "Payroll Management & Payslips",
+            "Staff Leave & Absence Management",
+            "Consolidated Custom Balance Sheet & A4 Tax Return",
+            "Trackable inter-store stock transfers",
+            "Dedicated store managers with PIN",
+            "Real-time network consolidation",
+            "Dedicated priority WhatsApp tech support",
+          ]
+        : [
+            "Tout le forfait Pro inclus",
+            "Multi-Commerces & Dépôts (jusqu'à 10)",
+            "Gestion de la Paie & Bulletins de Salaire",
+            "Gestion des Congés & Absences personnel",
+            "Bilan Personnalisé consolidé & Déclaration A4",
+            "Transferts de stocks inter-magasins traçables",
+            "Gérants de boutiques dédiés avec PIN",
+            "Consolidation réseau en temps réel",
+            "Support technique prioritaire WhatsApp dédié",
+          ],
       color: "border-indigo-500",
       btnColor: "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/30",
     },
   ];
 
   const comparisonFeatures = [
-    { title: "Limite de ventes mensuelles", free: "100 ventes", basic: "1 000 ventes", pro: "Illimité", biz: "Illimité" },
-    { title: "Création d'articles en masse (grille rapide)", free: false, basic: true, pro: true, biz: true },
-    { title: "Nombre de caisses & caissiers", free: "1 caisse", basic: "10 caisses", pro: "Illimité", biz: "Illimité" },
-    { title: "Carnet de dettes clients", free: "10 clients", basic: "100 clients", pro: "Illimité", biz: "Illimité" },
-    { title: "Factures en attente & Additions serveurs", free: true, basic: true, pro: true, biz: true },
-    { title: "Export comptable Excel (CSV) & PDF", free: true, basic: true, pro: true, biz: true },
-    { title: "Relances WhatsApp intelligentes", free: false, basic: true, pro: true, biz: true },
-    { title: "Sauvegarde Cloud automatique continue", free: false, basic: true, pro: true, biz: true },
-    { title: "Clôture de caisse journalière (Ticket Z)", free: false, basic: true, pro: true, biz: true },
-    { title: "Calcul des marges & bénéfice net en direct", free: false, basic: false, pro: true, biz: true },
-    { title: "Supervision Gérant sur smartphone", free: false, basic: false, pro: true, biz: true },
-    { title: "Bilan Personnalisé & Synthèse Fiscale Déclarative", free: false, basic: false, pro: true, biz: true },
-    { title: "Moteur Tarifs Dynamiques (Soirée Karaoké & Promos)", free: false, basic: false, pro: true, biz: true },
-    { title: "Multi-Commerces & Dépôts connectés", free: "1 seul", basic: "1 seul", pro: "1 seul", biz: "Jusqu'à 10 points" },
-    { title: "Transferts de stock inter-magasins", free: false, basic: false, pro: false, biz: true },
-    { title: "Gestion de la Paie & Bulletins de Salaire", free: false, basic: false, pro: false, biz: true },
-    { title: "Gestion des Congés & Absences Personnel", free: false, basic: false, pro: false, biz: true },
-    { title: "Support prioritaire WhatsApp", free: "Communautaire", basic: "Standard", pro: "Prioritaire", biz: "Dédié VIP" },
+    {
+      title: t("Limite de ventes mensuelles", "Monthly sales limit"),
+      free: t("100 ventes", "100 sales"),
+      basic: t("1 000 ventes", "1,000 sales"),
+      pro: t("Illimité", "Unlimited"),
+      biz: t("Illimité", "Unlimited"),
+    },
+    { title: t("Création d'articles en masse (grille rapide)", "Bulk item creation (quick grid)"), free: false, basic: true, pro: true, biz: true },
+    {
+      title: t("Nombre de caisses & caissiers", "Number of registers & cashiers"),
+      free: t("1 caisse", "1 register"),
+      basic: t("10 caisses", "10 registers"),
+      pro: t("Illimité", "Unlimited"),
+      biz: t("Illimité", "Unlimited"),
+    },
+    {
+      title: t("Carnet de dettes clients", "Customer debt ledger"),
+      free: t("10 clients", "10 customers"),
+      basic: t("100 clients", "100 customers"),
+      pro: t("Illimité", "Unlimited"),
+      biz: t("Illimité", "Unlimited"),
+    },
+    { title: t("Factures en attente & Additions serveurs", "Pending invoices & Waiter tabs"), free: true, basic: true, pro: true, biz: true },
+    { title: t("Export comptable Excel (CSV) & PDF", "Excel (CSV) & PDF accounting export"), free: true, basic: true, pro: true, biz: true },
+    { title: t("Relances WhatsApp intelligentes", "Smart WhatsApp reminders"), free: false, basic: true, pro: true, biz: true },
+    { title: t("Sauvegarde Cloud automatique continue", "Continuous automatic Cloud backup"), free: false, basic: true, pro: true, biz: true },
+    { title: t("Clôture de caisse journalière (Ticket Z)", "Daily register closing (Z-Report)"), free: false, basic: true, pro: true, biz: true },
+    { title: t("Calcul des marges & bénéfice net en direct", "Live margin & net profit calculation"), free: false, basic: false, pro: true, biz: true },
+    { title: t("Supervision Gérant sur smartphone", "Manager supervision on smartphone"), free: false, basic: false, pro: true, biz: true },
+    { title: t("Bilan Personnalisé & Synthèse Fiscale Déclarative", "Custom Balance Sheet & Tax Summary"), free: false, basic: false, pro: true, biz: true },
+    { title: t("Moteur Tarifs Dynamiques (Soirée Karaoké & Promos)", "Dynamic Pricing Engine (Karaoke Night & Promos)"), free: false, basic: false, pro: true, biz: true },
+    {
+      title: t("Multi-Commerces & Dépôts connectés", "Connected Multi-Stores & Warehouses"),
+      free: t("1 seul", "1 only"),
+      basic: t("1 seul", "1 only"),
+      pro: t("1 seul", "1 only"),
+      biz: t("Jusqu'à 10 points", "Up to 10 locations"),
+    },
+    { title: t("Transferts de stock inter-magasins", "Inter-store stock transfers"), free: false, basic: false, pro: false, biz: true },
+    { title: t("Gestion de la Paie & Bulletins de Salaire", "Payroll & Payslips Management"), free: false, basic: false, pro: false, biz: true },
+    { title: t("Gestion des Congés & Absences Personnel", "Staff Leave & Absence Management"), free: false, basic: false, pro: false, biz: true },
+    {
+      title: t("Support prioritaire WhatsApp", "Priority WhatsApp support"),
+      free: t("Communautaire", "Community"),
+      basic: "Standard",
+      pro: t("Prioritaire", "Priority"),
+      biz: t("Dédié VIP", "Dedicated VIP"),
+    },
   ];
 
   const handleOpenPayment = (plan: SubscriptionPlan) => {
     if (plan === currentPlan && !isCancelled) return;
     if (plan === "FREE") {
       if (isTrialExpired) {
-        alert("Votre période d'essai gratuit de 7 jours est expirée. Le paiement d'un forfait (Basic, Pro ou Business) est requis pour continuer.");
+        alert(t("Votre période d'essai gratuit de 7 jours est expirée. Le paiement d'un forfait (Basic, Pro ou Business) est requis pour continuer.", "Your 7-day free trial has expired. Payment for a plan (Basic, Pro, or Business) is required to continue."));
         return;
       }
       updateTenantPlan("FREE");
-      setSuccessToast(`Vous êtes sur le forfait Découverte (${trialDaysRemaining} jours d'essai restants).`);
+      setSuccessToast(
+        isEn
+          ? `You are on the Discovery plan (${trialDaysRemaining} trial days remaining).`
+          : `Vous êtes sur le forfait Découverte (${trialDaysRemaining} jours d'essai restants).`
+      );
       setTimeout(() => setSuccessToast(null), 4000);
       return;
     }
@@ -277,15 +364,15 @@ function BillingPageContent() {
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Accès Réservé au Propriétaire</h3>
+          <h3 className="text-base font-bold text-slate-900">{t("Accès Réservé au Propriétaire", "Owner Access Only")}</h3>
           <p className="text-xs text-slate-500">
-            La gestion des forfaits et abonnements est réservée au Propriétaire du compte.
+            {t("La gestion des forfaits et abonnements est réservée au Propriétaire du compte.", "Plan and subscription management is restricted to the Account Owner.")}
           </p>
           <Link
             href="/pos"
             className="inline-block py-2.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all"
           >
-            Retourner à la Caisse
+            {t("Retourner à la Caisse", "Back to POS")}
           </Link>
         </div>
       </div>
@@ -308,13 +395,21 @@ function BillingPageContent() {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black uppercase tracking-wider">
               <AlertTriangle className="w-4 h-4 text-amber-300" />
-              <span>Période d'Essai de 7 Jours Expirée</span>
+              <span>{t("Période d'Essai de 7 Jours Expirée", "7-Day Free Trial Expired")}</span>
             </div>
             <h3 className="text-lg sm:text-xl font-black">
-              Accès Caisse Bloqué — Paiement d'un Forfait Obligatoire
+              {t("Accès Caisse Bloqué — Paiement d'un Forfait Obligatoire", "Register Access Blocked — Plan Payment Required")}
             </h3>
             <p className="text-xs text-rose-100 max-w-2xl leading-relaxed">
-              Votre commerce <b>{tenant?.name}</b> a atteint la limite des 7 jours d'essai gratuit. Pour réactiver immédiatement votre caisse tactile, vos encaissements et la gestion de vos stocks, veuillez régler votre forfait par Mobile Money ci-dessous.
+              {isEn ? (
+                <>
+                  Your business <b>{tenant?.name}</b> has reached the 7-day free trial limit. To immediately reactivate your touch POS, payments, and inventory management, please pay for your plan via Mobile Money below.
+                </>
+              ) : (
+                <>
+                  Votre commerce <b>{tenant?.name}</b> a atteint la limite des 7 jours d&apos;essai gratuit. Pour réactiver immédiatement votre caisse tactile, vos encaissements et la gestion de vos stocks, veuillez régler votre forfait par Mobile Money ci-dessous.
+                </>
+              )}
             </p>
           </div>
 
@@ -323,7 +418,7 @@ function BillingPageContent() {
             onClick={() => setSelectedPlanToBuy("PRO")}
             className="px-6 py-3.5 rounded-2xl bg-white text-rose-950 hover:bg-rose-50 font-black text-xs shadow-lg shrink-0 flex items-center gap-2 transition-all touch-press"
           >
-            <span>Activer le Forfait Pro (Recommandé)</span>
+            <span>{t("Activer le Forfait Pro (Recommandé)", "Activate Pro Plan (Recommended)")}</span>
             <ArrowRight className="w-4 h-4 text-rose-600" />
           </button>
         </div>
@@ -335,13 +430,20 @@ function BillingPageContent() {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black uppercase tracking-wider">
               <Crown className="w-4 h-4 text-amber-300" />
-              <span>Dernière étape : Activation de votre Forfait</span>
+              <span>{t("Dernière étape : Activation de votre Forfait", "Final step: Activate your Plan")}</span>
             </div>
             <h3 className="text-lg sm:text-xl font-black">
-              Règlement du Forfait {planParam === "BASIC" ? "Commerçant Basic" : planParam === "PRO" ? "Commerçant Pro" : planParam === "BUSINESS" ? "Business Multi-Magasins" : "Sélectionné"}
+              {t("Règlement du Forfait", "Plan Payment")}{" "}
+              {planParam === "BASIC"
+                ? t("Commerçant Basic", "Merchant Basic")
+                : planParam === "PRO"
+                ? t("Commerçant Pro", "Merchant Pro")
+                : planParam === "BUSINESS"
+                ? t("Business Multi-Magasins", "Business Multi-Store")
+                : t("Sélectionné", "Selected")}
             </h3>
             <p className="text-xs text-blue-100 max-w-2xl leading-relaxed">
-              Votre compte a été vérifié par SMS avec succès ! Pour débloquer l'accès complet à votre caisse tactile et à votre tableau de bord, veuillez régler votre forfait par Mobile Money.
+              {t("Votre compte a été vérifié par SMS avec succès ! Pour débloquer l'accès complet à votre caisse tactile et à votre tableau de bord, veuillez régler votre forfait par Mobile Money.", "Your account has been verified by SMS! To unlock full access to your touch POS and dashboard, please pay for your plan via Mobile Money.")}
             </p>
           </div>
 
@@ -350,7 +452,7 @@ function BillingPageContent() {
             onClick={() => planParam && setSelectedPlanToBuy(planParam)}
             className="px-6 py-3.5 rounded-2xl bg-white text-blue-950 hover:bg-blue-50 font-black text-xs shadow-lg shrink-0 flex items-center gap-2 transition-all touch-press"
           >
-            <span>Payer maintenant</span>
+            <span>{t("Payer maintenant", "Pay now")}</span>
             <ArrowRight className="w-4 h-4 text-blue-600" />
           </button>
         </div>
@@ -393,21 +495,21 @@ function BillingPageContent() {
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-black">
                   <Crown className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Abonnement Micro-ERP Actif</span>
+                  <span>{t("Abonnement Micro-ERP Actif", "Active Micro-ERP Subscription")}</span>
                 </div>
 
                 <h1 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center gap-3">
-                  <span>Forfait Actuel :</span>
+                  <span>{t("Forfait Actuel :", "Current Plan:")}</span>
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-300">
-                    {currentPlan === "FREE" && "Découverte (Gratuit)"}
-                    {currentPlan === "BASIC" && "Commerçant Basic"}
-                    {currentPlan === "PRO" && "Commerçant Pro"}
-                    {currentPlan === "BUSINESS" && "Business Multi-Magasins"}
+                    {currentPlan === "FREE" && t("Découverte (Gratuit)", "Discovery (Free)")}
+                    {currentPlan === "BASIC" && t("Commerçant Basic", "Merchant Basic")}
+                    {currentPlan === "PRO" && t("Commerçant Pro", "Merchant Pro")}
+                    {currentPlan === "BUSINESS" && t("Business Multi-Magasins", "Business Multi-Store")}
                   </span>
                 </h1>
 
                 <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
-                  Boutique : <b>{tenant?.name || "Votre Boutique"}</b> • Devise principale : <b>{displayCurrency}</b>
+                  {t("Boutique :", "Store:")} <b>{tenant?.name || t("Votre Boutique", "Your Store")}</b> • {t("Devise principale :", "Primary currency:")} <b>{displayCurrency}</b>
                 </p>
               </div>
 
@@ -419,7 +521,7 @@ function BillingPageContent() {
                     className="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/30 flex items-center gap-2 transition-all touch-press"
                   >
                     <FileText className="w-4 h-4" />
-                    <span>Voir ma Facture d'Abonnement</span>
+                    <span>{t("Voir ma Facture d'Abonnement", "View Subscription Invoice")}</span>
                   </button>
                 )}
 
@@ -429,13 +531,13 @@ function BillingPageContent() {
                     onClick={() => setIsCancelModalOpen(true)}
                     className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white text-xs font-bold border border-white/10 transition-all"
                   >
-                    Résilier l'abonnement
+                    {t("Résilier l'abonnement", "Cancel Subscription")}
                   </button>
                 )}
 
                 {isCancelled && (
                   <span className="px-3.5 py-1.5 rounded-2xl bg-rose-500/20 border border-rose-400/30 text-rose-300 text-xs font-bold">
-                    Résiliation programmée en fin de période
+                    {t("Résiliation programmée en fin de période", "Cancellation scheduled at end of period")}
                   </span>
                 )}
               </div>
@@ -446,22 +548,22 @@ function BillingPageContent() {
               {/* 1. Amount & Months */}
               <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 space-y-1">
                 <span className="text-[11px] font-bold text-slate-400 block uppercase tracking-wider">
-                  Montant & Durée Réglés
+                  {t("Montant & Durée Réglés", "Amount & Duration Paid")}
                 </span>
                 <div className="text-base font-black text-white flex items-center gap-2">
                   {latestSubscription ? (
                     isLatestFree ? (
-                      <span className="text-amber-300 font-mono">0 {displayCurrency} (Offert)</span>
+                      <span className="text-amber-300 font-mono">0 {displayCurrency} ({t("Offert", "Free")})</span>
                     ) : (
                       <span className="text-emerald-400 font-mono">
-                        {Number(latestSubscription.amount || 0).toLocaleString("fr-FR")} {latestSubscription.currency || displayCurrency}
+                        {Number(latestSubscription.amount || 0).toLocaleString(isEn ? "en-US" : "fr-FR")} {latestSubscription.currency || displayCurrency}
                       </span>
                     )
                   ) : (
                     <span className="text-slate-300">0 {displayCurrency}</span>
                   )}
                   <span className="text-xs font-medium text-slate-400">
-                    • {latestSubscription ? `${durationMonths} mois` : "Permanent"}
+                    • {latestSubscription ? `${durationMonths} ${t("mois", "mo")}` : t("Permanent", "Permanent")}
                   </span>
                 </div>
               </div>
@@ -469,14 +571,14 @@ function BillingPageContent() {
               {/* 2. Mode of Payment */}
               <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 space-y-1">
                 <span className="text-[11px] font-bold text-slate-400 block uppercase tracking-wider">
-                  Canal de Règlement
+                  {t("Canal de Règlement", "Payment Channel")}
                 </span>
                 <div className="text-sm font-bold text-slate-200 flex items-center gap-1.5">
                   <Smartphone className="w-4 h-4 text-blue-400 shrink-0" />
                   <span>
                     {isManualOffPlatform
-                      ? "Paiement direct (Hors PawaPay)"
-                      : latestSubscription?.paymentMethod || "Formule Standard"}
+                      ? t("Paiement direct (Hors PawaPay)", "Direct payment (Outside PawaPay)")
+                      : latestSubscription?.paymentMethod || t("Formule Standard", "Standard Plan")}
                   </span>
                 </div>
               </div>
@@ -484,19 +586,23 @@ function BillingPageContent() {
               {/* 3. Expiry Date */}
               <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 space-y-1">
                 <span className="text-[11px] font-bold text-slate-400 block uppercase tracking-wider">
-                  Échéance du Forfait
+                  {t("Échéance du Forfait", "Plan Expiration")}
                 </span>
                 <div className="text-sm font-bold text-white flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>
                     {expiryDate
-                      ? expiryDate.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })
-                      : "Accès illimité"}
+                      ? expiryDate.toLocaleDateString(isEn ? "en-US" : "fr-FR", { day: "2-digit", month: "long", year: "numeric" })
+                      : t("Accès illimité", "Unlimited access")}
                   </span>
                 </div>
                 {daysRemaining !== null && (
                   <div className="text-[11px] text-emerald-400 font-semibold">
-                    {daysRemaining > 0 ? `⏳ ${daysRemaining} jours restants` : "⚠️ Forfait expiré"}
+                    {daysRemaining > 0
+                      ? isEn
+                        ? `⏳ ${daysRemaining} days remaining`
+                        : `⏳ ${daysRemaining} jours restants`
+                      : t("⚠️ Forfait expiré", "⚠️ Plan expired")}
                   </div>
                 )}
               </div>
@@ -514,13 +620,13 @@ function BillingPageContent() {
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/30 text-[10px] font-black uppercase tracking-wider mb-1">
               <Sparkles className="w-3 h-3 text-amber-950" />
-              <span>Autofinancement 100% Gratuit</span>
+              <span>{t("Autofinancement 100% Gratuit", "100% Free Self-Funding")}</span>
             </div>
             <h4 className="text-base sm:text-lg font-black text-amber-950">
-              Gagnez des Mois Gratuits en Parrainant d&apos;autres Commerçants
+              {t("Gagnez des Mois Gratuits en Parrainant d'autres Commerçants", "Earn Free Months by Referring Other Merchants")}
             </h4>
             <p className="text-xs text-amber-900/90 font-medium">
-              Chaque filleul actif prolonge votre abonnement et débloque des récompenses Mobile Money PawaPay.
+              {t("Chaque filleul actif prolonge votre abonnement et débloque des récompenses Mobile Money PawaPay.", "Each active referral extends your subscription and unlocks PawaPay Mobile Money rewards.")}
             </p>
           </div>
         </div>
@@ -529,7 +635,7 @@ function BillingPageContent() {
           href="/affiliate"
           className="px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md shrink-0 flex items-center gap-2 transition-all"
         >
-          <span>Voir mon Espace Affiliation</span>
+          <span>{t("Voir mon Espace Affiliation", "View my Affiliate Space")}</span>
           <ArrowRight className="w-4 h-4 text-amber-400" />
         </Link>
       </div>
@@ -545,10 +651,10 @@ function BillingPageContent() {
             </div>
             <div>
               <h3 className="text-lg sm:text-xl font-black text-slate-900">
-                Historique de vos Paiements & Factures d'Abonnement
+                {t("Historique de vos Paiements & Factures d'Abonnement", "Payment History & Subscription Invoices")}
               </h3>
               <p className="text-xs text-slate-500">
-                Retrouvez toutes vos factures acquittées, règlements Mobile Money et activations manuelles.
+                {t("Retrouvez toutes vos factures acquittées, règlements Mobile Money et activations manuelles.", "Find all your paid invoices, Mobile Money payments, and manual activations.")}
               </p>
             </div>
           </div>
@@ -562,19 +668,19 @@ function BillingPageContent() {
               }
             }}
             className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 text-xs font-bold flex items-center gap-1.5 transition-colors"
-            title="Actualiser l'historique"
+            title={t("Actualiser l'historique", "Refresh history")}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoadingHistory ? "animate-spin text-blue-600" : ""}`} />
-            <span>Actualiser</span>
+            <span>{t("Actualiser", "Refresh")}</span>
           </button>
         </div>
 
         {allSubscriptions.length === 0 ? (
           <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
             <Receipt className="w-8 h-8 text-slate-300 mx-auto" />
-            <h4 className="text-xs font-bold text-slate-700">Aucun paiement enregistré pour l'instant</h4>
+            <h4 className="text-xs font-bold text-slate-700">{t("Aucun paiement enregistré pour l'instant", "No payments recorded yet")}</h4>
             <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-              Lorsque vous effectuez un paiement par Mobile Money ou qu'un forfait est activé par l'administrateur, votre facture officielle s'affichera ici.
+              {t("Lorsque vous effectuez un paiement par Mobile Money ou qu'un forfait est activé par l'administrateur, votre facture officielle s'affichera ici.", "When you make a Mobile Money payment or a plan is activated by the administrator, your official invoice will appear here.")}
             </p>
           </div>
         ) : (
@@ -582,20 +688,20 @@ function BillingPageContent() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                  <th className="py-3 px-3">Date</th>
-                  <th className="py-3 px-3">Forfait Activé</th>
-                  <th className="py-3 px-3">Montant Réglé</th>
-                  <th className="py-3 px-3">Canal & Mode</th>
-                  <th className="py-3 px-3">Réf. Facture</th>
-                  <th className="py-3 px-3">Échéance</th>
-                  <th className="py-3 px-3 text-center">Statut</th>
-                  <th className="py-3 px-3 text-right">Facture</th>
+                  <th className="py-3 px-3">{t("Date", "Date")}</th>
+                  <th className="py-3 px-3">{t("Forfait Activé", "Activated Plan")}</th>
+                  <th className="py-3 px-3">{t("Montant Réglé", "Amount Paid")}</th>
+                  <th className="py-3 px-3">{t("Canal & Mode", "Channel & Method")}</th>
+                  <th className="py-3 px-3">{t("Réf. Facture", "Invoice Ref")}</th>
+                  <th className="py-3 px-3">{t("Échéance", "Period")}</th>
+                  <th className="py-3 px-3 text-center">{t("Statut", "Status")}</th>
+                  <th className="py-3 px-3 text-right">{t("Facture", "Invoice")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {allSubscriptions.map((sub, idx) => {
                   const dateStr = sub.createdAt
-                    ? new Date(sub.createdAt).toLocaleDateString("fr-FR", {
+                    ? new Date(sub.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR", {
                         day: "2-digit",
                         month: "short",
                         year: "numeric",
@@ -605,11 +711,11 @@ function BillingPageContent() {
                     : "—";
 
                   const startStr = sub.periodStart
-                    ? new Date(sub.periodStart).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })
+                    ? new Date(sub.periodStart).toLocaleDateString(isEn ? "en-US" : "fr-FR", { day: "2-digit", month: "short" })
                     : "—";
 
                   const endStr = sub.periodEnd
-                    ? new Date(sub.periodEnd).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })
+                    ? new Date(sub.periodEnd).toLocaleDateString(isEn ? "en-US" : "fr-FR", { day: "2-digit", month: "short", year: "numeric" })
                     : "—";
 
                   // Duration in months
@@ -619,12 +725,12 @@ function BillingPageContent() {
 
                   const planLabel =
                     sub.plan === "BASIC"
-                      ? "Commerçant Basic"
+                      ? t("Commerçant Basic", "Merchant Basic")
                       : sub.plan === "PRO"
-                      ? "Commerçant Pro"
+                      ? t("Commerçant Pro", "Merchant Pro")
                       : sub.plan === "BUSINESS"
-                      ? "Business Multi-Magasins"
-                      : "Découverte";
+                      ? t("Business Multi-Magasins", "Business Multi-Store")
+                      : t("Découverte", "Discovery");
 
                   const isSubFree = Number(sub.amount || 0) === 0;
 
@@ -642,16 +748,16 @@ function BillingPageContent() {
                       <td className="py-3.5 px-3">
                         <span className="font-bold text-slate-900 block">{planLabel}</span>
                         <span className="text-[10px] text-slate-400 font-medium">
-                          {months} mois ({months * 30}j)
+                          {months} {t("mois", "mo")} ({months * 30}{t("j", "d")})
                         </span>
                       </td>
 
                       {/* Amount */}
                       <td className="py-3.5 px-3 font-mono font-black text-slate-900 whitespace-nowrap">
                         {isSubFree ? (
-                          <span className="text-amber-600 font-bold">0 {sub.currency || "CDF"} (Offert)</span>
+                          <span className="text-amber-600 font-bold">0 {sub.currency || "CDF"} ({t("Offert", "Free")})</span>
                         ) : (
-                          `${Number(sub.amount || 0).toLocaleString("fr-FR")} ${sub.currency || "CDF"}`
+                          `${Number(sub.amount || 0).toLocaleString(isEn ? "en-US" : "fr-FR")} ${sub.currency || "CDF"}`
                         )}
                       </td>
 
@@ -661,7 +767,7 @@ function BillingPageContent() {
                           <Smartphone className="w-3 h-3 text-blue-600" />
                           <span>
                             {sub.paymentMethod === "CASH"
-                              ? "Manuel (Hors PawaPay)"
+                              ? t("Manuel (Hors PawaPay)", "Manual (Outside PawaPay)")
                               : sub.paymentMethod || "Mobile Money"}
                           </span>
                         </span>
@@ -676,14 +782,14 @@ function BillingPageContent() {
 
                       {/* Period */}
                       <td className="py-3.5 px-3 text-slate-600 text-[11px] whitespace-nowrap">
-                        Du <b>{startStr}</b> au <b>{endStr}</b>
+                        {t("Du", "From")} <b>{startStr}</b> {t("au", "to")} <b>{endStr}</b>
                       </td>
 
                       {/* Status */}
                       <td className="py-3.5 px-3 text-center whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-wider">
                           <CheckCircle2 className="w-3 h-3" />
-                          <span>Acquitté</span>
+                          <span>{t("Acquitté", "Paid")}</span>
                         </span>
                       </td>
 
@@ -693,10 +799,10 @@ function BillingPageContent() {
                           type="button"
                           onClick={() => setSelectedInvoiceSubscription(sub)}
                           className="py-1.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center gap-1.5 ml-auto transition-colors"
-                          title="Consulter et imprimer la facture"
+                          title={t("Consulter et imprimer la facture", "View and print invoice")}
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          <span>Facture</span>
+                          <span>{t("Facture", "Invoice")}</span>
                         </button>
                       </td>
                     </tr>
@@ -712,13 +818,21 @@ function BillingPageContent() {
       <div className="text-center max-w-2xl mx-auto">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold mb-2">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Abonnement SaaS Kuettu Global POS</span>
+          <span>{t("Abonnement SaaS Kuettu Global POS", "Kuettu Global POS SaaS Subscription")}</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-          Forfaits Clairs & Paiements Mobile Money Directs
+          {t("Forfaits Clairs & Paiements Mobile Money Directs", "Clear Plans & Direct Mobile Money Payments")}
         </h2>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Payez instantanément par <b>M-Pesa</b>, <b>Airtel Money</b>, <b>Orange Money</b>, <b>MTN MoMo</b> ou <b>Wave</b> selon votre devise locale.
+          {isEn ? (
+            <>
+              Pay instantly via <b>M-Pesa</b>, <b>Airtel Money</b>, <b>Orange Money</b>, <b>MTN MoMo</b> or <b>Wave</b> in your local currency.
+            </>
+          ) : (
+            <>
+              Payez instantanément par <b>M-Pesa</b>, <b>Airtel Money</b>, <b>Orange Money</b>, <b>MTN MoMo</b> ou <b>Wave</b> selon votre devise locale.
+            </>
+          )}
         </p>
 
         {/* Controls: Billing Cycle & Currency Switcher */}
@@ -734,7 +848,7 @@ function BillingPageContent() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Paiement Mensuel
+              {t("Paiement Mensuel", "Monthly Billing")}
             </button>
             <button
               type="button"
@@ -745,9 +859,9 @@ function BillingPageContent() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <span>Annuel</span>
+              <span>{t("Annuel", "Annual")}</span>
               <span className="text-[10px] bg-emerald-950 text-emerald-300 px-1.5 py-0.5 rounded-full font-bold">
-                2 mois offerts
+                {t("2 mois offerts", "2 months free")}
               </span>
             </button>
           </div>
@@ -786,9 +900,9 @@ function BillingPageContent() {
           const amount = p.priceInfo?.amount || 0;
           const displayPrice =
             p.id === "FREE"
-              ? (p.priceInfo?.formatted || "Gratuit")
+              ? (p.priceInfo?.formatted || t("Gratuit", "Free"))
               : isAnnual
-              ? `${(amount * 10).toLocaleString("fr-FR")} ${displayCurrency || "CDF"}`
+              ? `${(amount * 10).toLocaleString(isEn ? "en-US" : "fr-FR")} ${displayCurrency || "CDF"}`
               : (p.priceInfo?.formatted || `${amount} ${displayCurrency || "CDF"}`);
 
           return (
@@ -799,7 +913,7 @@ function BillingPageContent() {
               {p.popular && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-md flex items-center gap-1">
                   <Flame className="w-3 h-3 text-amber-300" />
-                  <span>Recommandé</span>
+                  <span>{t("Recommandé", "Recommended")}</span>
                 </div>
               )}
 
@@ -810,7 +924,7 @@ function BillingPageContent() {
                   </span>
                   {isCurrent && (
                     <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                      Actif
+                      {t("Actif", "Active")}
                     </span>
                   )}
                 </div>
@@ -824,11 +938,11 @@ function BillingPageContent() {
                   <span className="text-xs text-slate-400 block mt-0.5">
                     {p.id === "FREE"
                       ? isTrialExpired
-                        ? "Essai 7 jours expiré"
-                        : "Essai gratuit 7 jours"
+                        ? t("Essai 7 jours expiré", "7-day trial expired")
+                        : t("Essai gratuit 7 jours", "7-day free trial")
                       : isAnnual
-                      ? "Facturé chaque année (2 mois offerts)"
-                      : "Facturé chaque mois"}
+                      ? t("Facturé chaque année (2 mois offerts)", "Billed annually (2 months free)")
+                      : t("Facturé chaque mois", "Billed monthly")}
                   </span>
                 </div>
 
@@ -856,12 +970,12 @@ function BillingPageContent() {
                   }`}
                 >
                   {isCurrent ? (
-                    <span>Forfait Actuel</span>
+                    <span>{t("Forfait Actuel", "Current Plan")}</span>
                   ) : p.id === "FREE" && isTrialExpired ? (
-                    <span>Essai 7j Expiré</span>
+                    <span>{t("Essai 7j Expiré", "7-Day Trial Expired")}</span>
                   ) : (
                     <>
-                      <span>Choisir {p.name}</span>
+                      <span>{t("Choisir", "Choose")} {p.name}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -876,10 +990,10 @@ function BillingPageContent() {
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         <div>
           <h3 className="text-lg sm:text-xl font-black text-slate-900">
-            Comparatif Détaillé des Fonctionnalités
+            {t("Comparatif Détaillé des Fonctionnalités", "Detailed Feature Comparison")}
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            Comparez en détail ce que chaque forfait apporte à la gestion de votre commerce.
+            {t("Comparez en détail ce que chaque forfait apporte à la gestion de votre commerce.", "Compare in detail what each plan brings to managing your business.")}
           </p>
         </div>
 
@@ -887,11 +1001,11 @@ function BillingPageContent() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-4">Fonctionnalité</th>
-                <th className="py-3 px-3 text-center">Découverte (0 FC)</th>
-                <th className="py-3 px-3 text-center">Basic (15 000 FC)</th>
-                <th className="py-3 px-3 text-center text-blue-600 bg-blue-50/50 rounded-t-xl">Pro (30 000 FC)</th>
-                <th className="py-3 px-3 text-center text-indigo-600 bg-indigo-50/50 rounded-t-xl">Business (100 000 FC)</th>
+                <th className="py-3 px-4">{t("Fonctionnalité", "Feature")}</th>
+                <th className="py-3 px-3 text-center">{t("Découverte (0 FC)", "Discovery (0 FC)")}</th>
+                <th className="py-3 px-3 text-center">{t("Basic (15 000 FC)", "Basic (15,000 FC)")}</th>
+                <th className="py-3 px-3 text-center text-blue-600 bg-blue-50/50 rounded-t-xl">{t("Pro (30 000 FC)", "Pro (30,000 FC)")}</th>
+                <th className="py-3 px-3 text-center text-indigo-600 bg-indigo-50/50 rounded-t-xl">{t("Business (100 000 FC)", "Business (100,000 FC)")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -955,7 +1069,11 @@ function BillingPageContent() {
           billingCycle={billingCycle}
           onSuccess={() => {
             setSelectedPlanToBuy(null);
-            setSuccessToast(`Félicitations ! Votre forfait ${selectedPlanToBuy} (${billingCycle === "annual" ? "Annuel" : "Mensuel"}) est désormais actif.`);
+            setSuccessToast(
+              isEn
+                ? `Congratulations! Your ${selectedPlanToBuy} (${billingCycle === "annual" ? "Annual" : "Monthly"}) plan is now active.`
+                : `Félicitations ! Votre forfait ${selectedPlanToBuy} (${billingCycle === "annual" ? "Annuel" : "Mensuel"}) est désormais actif.`
+            );
             setTimeout(() => {
               window.location.href = "/pos";
             }, 1200);
@@ -971,9 +1089,9 @@ function BillingPageContent() {
               <AlertTriangle className="w-6 h-6" />
             </div>
             <div className="text-center">
-              <h3 className="font-extrabold text-slate-900 text-lg">Résilier votre abonnement ?</h3>
+              <h3 className="font-extrabold text-slate-900 text-lg">{t("Résilier votre abonnement ?", "Cancel your subscription?")}</h3>
               <p className="text-xs text-slate-500 mt-1">
-                Votre accès aux fonctionnalités avancées restera valide jusqu'à la fin de votre période payée, puis votre boutique basculera sur le forfait Gratuit.
+                {t("Votre accès aux fonctionnalités avancées restera valide jusqu'à la fin de votre période payée, puis votre boutique basculera sur le forfait Gratuit.", "Your access to advanced features will remain valid until the end of your paid period, then your store will switch to the Free plan.")}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2">
@@ -982,7 +1100,7 @@ function BillingPageContent() {
                 onClick={() => setIsCancelModalOpen(false)}
                 className="py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
               >
-                Garder mon forfait
+                {t("Garder mon forfait", "Keep my plan")}
               </button>
               <button
                 type="button"
@@ -990,7 +1108,7 @@ function BillingPageContent() {
                 onClick={handleConfirmCancel}
                 className="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
               >
-                {isCancelling ? "Résiliation..." : "Confirmer l'arrêt"}
+                {isCancelling ? t("Résiliation...", "Cancelling...") : t("Confirmer l'arrêt", "Confirm cancellation")}
               </button>
             </div>
           </div>
@@ -1009,12 +1127,13 @@ function BillingPageContent() {
 }
 
 export default function BillingPage() {
+  const { t } = useLanguage();
   return (
     <Suspense
       fallback={
         <div className="p-12 text-center text-slate-400 flex flex-col items-center justify-center space-y-3">
           <RefreshCw className="w-8 h-8 text-blue-600 animate-spin" />
-          <p className="text-xs font-bold">Chargement des forfaits...</p>
+          <p className="text-xs font-bold">{t("Chargement des forfaits...", "Loading plans...")}</p>
         </div>
       }
     >

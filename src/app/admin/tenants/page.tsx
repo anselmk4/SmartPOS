@@ -7,6 +7,7 @@ import { PaginationControl } from "@/components/shared/pagination-control";
 import { AdminPasswordConfirmModal, type AdminActionType } from "@/components/admin/admin-password-confirm-modal";
 import type { SubscriptionPlan, PaymentMethod } from "@/lib/shared/types";
 import { getPlanPriceInfo } from "@/lib/constants/plans";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   Store as StoreIcon,
   Search,
@@ -66,6 +67,7 @@ interface TenantWithDetails {
 }
 
 export default function AdminTenantsPage() {
+  const { t, isEn } = useLanguage();
   const [tenants, setTenants] = useState<TenantWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -152,32 +154,32 @@ export default function AdminTenantsPage() {
         setTenants(res.data);
         setError(null);
       } else {
-        setError(res.error || "Erreur lors du chargement des boutiques");
+        setError(res.error || t("Erreur lors du chargement des boutiques", "Error loading stores"));
       }
     } catch (err: any) {
-      setError(err.message || "Erreur réseau");
+      setError(err.message || t("Erreur réseau", "Network error"));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadTenants();
   }, [loadTenants]);
 
   const filteredTenants = useMemo(() => {
-    return tenants.filter((t) => {
+    return tenants.filter((ten) => {
       const matchSearch =
         !searchQuery ||
-        t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (t.phone && t.phone.includes(searchQuery)) ||
-        t.slug.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchPlan = planFilter === "ALL" || t.plan === planFilter;
+        ten.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (ten.phone && ten.phone.includes(searchQuery)) ||
+        ten.slug.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchPlan = planFilter === "ALL" || ten.plan === planFilter;
       const matchStatus =
         statusFilter === "ALL" ||
-        (statusFilter === "ACTIVE" && t.isActive) ||
-        (statusFilter === "SUSPENDED" && !t.isActive);
+        (statusFilter === "ACTIVE" && ten.isActive) ||
+        (statusFilter === "SUSPENDED" && !ten.isActive);
       return matchSearch && matchPlan && matchStatus;
     });
   }, [tenants, searchQuery, planFilter, statusFilter]);
@@ -190,10 +192,10 @@ export default function AdminTenantsPage() {
   // Detect duplicate tenants with the same name (e.g. 2 Wake Up Restaurants)
   const duplicateGroups = useMemo(() => {
     const map: Record<string, TenantWithDetails[]> = {};
-    for (const t of tenants) {
-      const norm = t.name.trim().toLowerCase();
+    for (const ten of tenants) {
+      const norm = ten.name.trim().toLowerCase();
       if (!map[norm]) map[norm] = [];
-      map[norm].push(t);
+      map[norm].push(ten);
     }
     return Object.entries(map)
       .filter(([_, list]) => list.length > 1)
@@ -276,12 +278,12 @@ export default function AdminTenantsPage() {
       });
 
       if (res.success) {
-        showToast(res.message || `Compte "${selectedDupGroup.name}" corrigé et consolidé avec succès !`);
+        showToast(res.message || t(`Compte "${selectedDupGroup.name}" corrigé et consolidé avec succès !`, `Account "${selectedDupGroup.name}" fixed and consolidated successfully!`));
         setIsDeduplicateModalOpen(false);
         setSelectedDupGroup(null);
         loadTenants();
       } else {
-        alert(res.error || "Erreur lors de la fusion des doublons");
+        alert(res.error || t("Erreur lors de la fusion des doublons", "Error merging duplicates"));
       }
     } finally {
       setIsMergingDuplicates(false);
@@ -293,10 +295,10 @@ export default function AdminTenantsPage() {
     try {
       const res = await adminFetch("/api/v1/admin/tenants/fix-wakeup", { method: "POST" });
       if (res.success) {
-        showToast("Compte Wake Up Restaurant configuré : Patrick Mwisha, 1 dépôt, 143 articles, 0 ventes, 4 staff !");
+        showToast(t("Compte Wake Up Restaurant configuré : Patrick Mwisha, 1 dépôt, 143 articles, 0 ventes, 4 staff !", "Wake Up Restaurant account configured: Patrick Mwisha, 1 warehouse, 143 items, 0 sales, 4 staff!"));
         loadTenants();
       } else {
-        alert(res.error || "Erreur lors de la correction");
+        alert(res.error || t("Erreur lors de la correction", "Error during correction"));
       }
     } finally {
       setIsRefreshing(false);
@@ -304,15 +306,15 @@ export default function AdminTenantsPage() {
   };
 
   const handleRepairAllDirectly = async () => {
-    if (!confirm("Voulez-vous lancer la remise en ordre automatique de tous les commerces (Genesis Shop, Wake Up Restaurant, Catalina, Happy Bora, et purge des comptes résiduels) ?")) return;
+    if (!confirm(t("Voulez-vous lancer la remise en ordre automatique de tous les commerces (Genesis Shop, Wake Up Restaurant, Catalina, Happy Bora, et purge des comptes résiduels) ?", "Do you want to run automatic cleanup and repair for all stores (Genesis Shop, Wake Up Restaurant, Catalina, Happy Bora, and purge residual accounts)?"))) return;
     setIsRefreshing(true);
     try {
       const res = await adminFetch("/api/v1/admin/tenants/repair-all", { method: "POST" });
       if (res.success) {
-        showToast("Tous les commerces et membres du personnel ont été remis en ordre avec succès !");
+        showToast(t("Tous les commerces et membres du personnel ont été remis en ordre avec succès !", "All stores and staff members have been successfully repaired!"));
         loadTenants();
       } else {
-        alert(res.error || "Erreur lors de la réparation");
+        alert(res.error || t("Erreur lors de la réparation", "Error during repair"));
       }
     } finally {
       setIsRefreshing(false);
@@ -333,13 +335,13 @@ export default function AdminTenantsPage() {
     setIsAddTenantModalOpen(true);
   };
 
-  const handleOpenEditModal = (t: TenantWithDetails) => {
-    setSelectedTenant(t);
-    setFormName(t.name);
-    setFormPhone(t.phone || "");
-    setFormCurrency(t.currency);
-    setFormPlan(t.plan);
-    setFormBusinessType(t.businessType || t.stores?.[0]?.businessType || "");
+  const handleOpenEditModal = (ten: TenantWithDetails) => {
+    setSelectedTenant(ten);
+    setFormName(ten.name);
+    setFormPhone(ten.phone || "");
+    setFormCurrency(ten.currency);
+    setFormPlan(ten.plan);
+    setFormBusinessType(ten.businessType || ten.stores?.[0]?.businessType || "");
     setIsEditTenantModalOpen(true);
   };
 
@@ -365,10 +367,10 @@ export default function AdminTenantsPage() {
 
     if (res.success) {
       setIsAddTenantModalOpen(false);
-      showToast(res.message || `Boutique "${formName}" enregistrée dans Supabase.`);
+      showToast(res.message || t(`Boutique "${formName}" enregistrée dans Supabase.`, `Store "${formName}" registered in Supabase.`));
       loadTenants();
     } else {
-      alert(res.error || "Erreur lors de la création");
+      alert(res.error || t("Erreur lors de la création", "Error creating store"));
     }
   };
 
@@ -391,25 +393,25 @@ export default function AdminTenantsPage() {
 
     if (res.success) {
       setIsEditTenantModalOpen(false);
-      showToast(`Boutique "${formName}" mise à jour dans Supabase.`);
+      showToast(t(`Boutique "${formName}" mise à jour dans Supabase.`, `Store "${formName}" updated in Supabase.`));
       loadTenants();
     } else {
-      alert(res.error || "Erreur lors de la mise à jour");
+      alert(res.error || t("Erreur lors de la mise à jour", "Error updating store"));
     }
   };
 
-  const handleOpenChangePlanModal = (t: TenantWithDetails) => {
-    setSelectedTenant(t);
-    const initialPlan = t.plan === "FREE" ? "PRO" : t.plan;
+  const handleOpenChangePlanModal = (ten: TenantWithDetails) => {
+    setSelectedTenant(ten);
+    const initialPlan = ten.plan === "FREE" ? "PRO" : ten.plan;
     setNewPlanChoice(initialPlan);
-    const isFree = t.plan === "FREE";
+    const isFree = ten.plan === "FREE";
     setIsFreeActivation(isFree);
     setPlanMonths(1);
-    const priceInfo = getPlanPriceInfo(initialPlan, t.currency);
+    const priceInfo = getPlanPriceInfo(initialPlan, ten.currency);
     setPlanAmount(priceInfo.amount);
     setPaymentMethod("CASH");
     setReceiptRef("");
-    setFreeReason("Activation promotionnelle / gracieuse");
+    setFreeReason(t("Activation promotionnelle / gracieuse", "Promotional / complimentary activation"));
     setIsChangePlanModalOpen(true);
   };
 
@@ -470,26 +472,29 @@ export default function AdminTenantsPage() {
       setIsChangePlanModalOpen(false);
       showToast(
         res.message ||
-          `Plan de "${selectedTenant.name}" mis à jour vers ${newPlanChoice} avec facture générée.`
+          t(
+            `Plan de "${selectedTenant.name}" mis à jour vers ${newPlanChoice} avec facture générée.`,
+            `Plan for "${selectedTenant.name}" updated to ${newPlanChoice} with invoice generated.`
+          )
       );
       loadTenants();
     } else {
-      alert(res.error || "Erreur lors de la mise à jour du plan");
+      alert(res.error || t("Erreur lors de la mise à jour du plan", "Error updating plan"));
     }
   };
 
-  const handleOpenSidebar = (t: TenantWithDetails) => {
-    setSidebarTenant(t);
+  const handleOpenSidebar = (ten: TenantWithDetails) => {
+    setSidebarTenant(ten);
     setIsSidebarOpen(true);
   };
 
-  const handleToggleStatus = async (t: TenantWithDetails) => {
-    if (t.isActive) {
+  const handleToggleStatus = async (ten: TenantWithDetails) => {
+    if (ten.isActive) {
       // Suspending -> Requires Super Admin password confirmation modal
       setSecurityModal({
         isOpen: true,
         actionType: "SUSPEND",
-        tenant: t,
+        tenant: ten,
       });
       return;
     }
@@ -498,83 +503,83 @@ export default function AdminTenantsPage() {
     const res = await adminFetch("/api/v1/admin/tenants", {
       method: "PUT",
       body: JSON.stringify({
-        id: t.id,
+        id: ten.id,
         isActive: true,
       }),
     });
 
     if (res.success) {
-      showToast(`Boutique "${t.name}" activée avec succès.`);
-      setSidebarTenant((prev) => (prev && prev.id === t.id ? { ...prev, isActive: true } : prev));
+      showToast(t(`Boutique "${ten.name}" activée avec succès.`, `Store "${ten.name}" activated successfully.`));
+      setSidebarTenant((prev) => (prev && prev.id === ten.id ? { ...prev, isActive: true } : prev));
       loadTenants();
     } else {
-      alert(res.error || "Erreur lors de l'activation");
+      alert(res.error || t("Erreur lors de l'activation", "Error activating store"));
     }
   };
 
-  const handleCleanTenantData = (t: TenantWithDetails) => {
+  const handleCleanTenantData = (ten: TenantWithDetails) => {
     setSecurityModal({
       isOpen: true,
       actionType: "CLEAN",
-      tenant: t,
+      tenant: ten,
     });
   };
 
-  const handleDeleteTenant = (t: TenantWithDetails) => {
+  const handleDeleteTenant = (ten: TenantWithDetails) => {
     setSecurityModal({
       isOpen: true,
       actionType: "DELETE",
-      tenant: t,
+      tenant: ten,
     });
   };
 
   const handleExecuteSecurityAction = async (adminPassword: string) => {
-    const t = securityModal.tenant;
-    if (!t) return;
+    const ten = securityModal.tenant;
+    if (!ten) return;
 
     setIsSecurityProcessing(true);
     try {
       if (securityModal.actionType === "DELETE") {
         const res = await adminFetch(
-          `/api/v1/admin/tenants?id=${t.id}&adminPassword=${encodeURIComponent(adminPassword)}`,
+          `/api/v1/admin/tenants?id=${ten.id}&adminPassword=${encodeURIComponent(adminPassword)}`,
           { method: "DELETE" }
         );
         if (res.success) {
-          showToast(res.message || `Boutique "${t.name}" supprimée de Supabase.`);
+          showToast(res.message || t(`Boutique "${ten.name}" supprimée de Supabase.`, `Store "${ten.name}" deleted from Supabase.`));
           setIsSidebarOpen(false);
           loadTenants();
         } else {
-          alert(res.error || "Erreur lors de la suppression");
+          alert(res.error || t("Erreur lors de la suppression", "Error deleting store"));
         }
       } else if (securityModal.actionType === "CLEAN") {
         const res = await adminFetch(`/api/v1/admin/tenants/clean`, {
           method: "POST",
           body: JSON.stringify({
-            tenantId: t.id,
+            tenantId: ten.id,
             adminPassword,
           }),
         });
         if (res.success) {
-          showToast(res.message || `Données de "${t.name}" nettoyées avec succès.`);
+          showToast(res.message || t(`Données de "${ten.name}" nettoyées avec succès.`, `Data for "${ten.name}" cleaned successfully.`));
           loadTenants();
         } else {
-          alert(res.error || "Erreur lors du nettoyage des données");
+          alert(res.error || t("Erreur lors du nettoyage des données", "Error cleaning data"));
         }
       } else if (securityModal.actionType === "SUSPEND") {
         const res = await adminFetch("/api/v1/admin/tenants", {
           method: "PUT",
           body: JSON.stringify({
-            id: t.id,
+            id: ten.id,
             isActive: false,
             adminPassword,
           }),
         });
         if (res.success) {
-          showToast(`Boutique "${t.name}" suspendue avec succès.`);
-          setSidebarTenant((prev) => (prev && prev.id === t.id ? { ...prev, isActive: false } : prev));
+          showToast(t(`Boutique "${ten.name}" suspendue avec succès.`, `Store "${ten.name}" suspended successfully.`));
+          setSidebarTenant((prev) => (prev && prev.id === ten.id ? { ...prev, isActive: false } : prev));
           loadTenants();
         } else {
-          alert(res.error || "Erreur lors de la suspension");
+          alert(res.error || t("Erreur lors de la suspension", "Error suspending store"));
         }
       }
     } finally {
@@ -597,13 +602,13 @@ export default function AdminTenantsPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-bold mb-2">
             <Database className="w-3.5 h-3.5" />
-            <span>Table `tenants` Supabase PostgreSQL</span>
+            <span>{t("Table `tenants` Supabase PostgreSQL", "Supabase PostgreSQL `tenants` Table")}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-white">
-            Gestion des Boutiques & Commerces ({tenants.length})
+            {t("Gestion des Boutiques & Commerces", "Stores & Businesses Management")} ({tenants.length})
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Création, configuration des devises, attribution des plans et contrôle des accès.
+            {t("Création, configuration des devises, attribution des plans et contrôle des accès.", "Creation, currency configuration, plan assignment, and access control.")}
           </p>
         </div>
 
@@ -612,10 +617,10 @@ export default function AdminTenantsPage() {
             <button
               onClick={() => handleOpenDeduplicateModal(duplicateGroups[0])}
               className="py-2.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition-all touch-press animate-pulse"
-              title="Résoudre les doublons détectés"
+              title={t("Résoudre les doublons détectés", "Resolve detected duplicates")}
             >
               <AlertTriangle className="w-4 h-4 text-slate-950" />
-              <span>{duplicateGroups.length} Doublon(s) Détecté(s)</span>
+              <span>{duplicateGroups.length} {t("Doublon(s) Détecté(s)", "Duplicate(s) Detected")}</span>
             </button>
           )}
 
@@ -623,10 +628,10 @@ export default function AdminTenantsPage() {
             onClick={handleRepairAllDirectly}
             disabled={isRefreshing}
             className="py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-600/20 transition-all touch-press"
-            title="Remettre en ordre tous les commerces (Genesis, Wake Up, Catalina, Happy Bora)"
+            title={t("Remettre en ordre tous les commerces (Genesis, Wake Up, Catalina, Happy Bora)", "Repair all businesses (Genesis, Wake Up, Catalina, Happy Bora)")}
           >
             <Sparkles className="w-4 h-4 text-emerald-200" />
-            <span>Remettre en Ordre</span>
+            <span>{t("Remettre en Ordre", "Repair All")}</span>
           </button>
 
           <button
@@ -636,7 +641,7 @@ export default function AdminTenantsPage() {
             }}
             disabled={isRefreshing}
             className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors border border-slate-700"
-            title="Rafraîchir les données"
+            title={t("Rafraîchir les données", "Refresh data")}
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-blue-400" : ""}`} />
           </button>
@@ -646,7 +651,7 @@ export default function AdminTenantsPage() {
             className="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-blue-600/30 transition-all touch-press"
           >
             <Plus className="w-4 h-4" />
-            <span>Nouvelle Boutique</span>
+            <span>{t("Nouvelle Boutique", "New Store")}</span>
           </button>
         </div>
       </div>
@@ -661,10 +666,10 @@ export default function AdminTenantsPage() {
               </div>
               <div>
                 <h4 className="font-black text-amber-300 text-sm">
-                  Doublon Détecté : {duplicateGroups.map((g) => `"${g.name}" (${g.totalCount} boutiques)`).join(", ")}
+                  {t("Doublon Détecté :", "Duplicate Detected:")} {duplicateGroups.map((g) => `"${g.name}" (${g.totalCount} ${t("boutiques", "stores")})`).join(", ")}
                 </h4>
                 <p className="text-slate-300 text-xs mt-0.5">
-                  Une boutique active avec des articles et ventes réelles existe en double avec un compte clone vide. Cliquez ci-dessous pour fusionner et nettoyer en 1 clic.
+                  {t("Une boutique active avec des articles et ventes réelles existe en double avec un compte clone vide. Cliquez ci-dessous pour fusionner et nettoyer en 1 clic.", "An active store with real items and sales has a duplicate empty clone account. Click below to merge and clean up in 1 click.")}
                 </p>
               </div>
             </div>
@@ -678,7 +683,7 @@ export default function AdminTenantsPage() {
                   className="py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all touch-press"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Fusionner & Nettoyer "{group.name}"</span>
+                  <span>{t("Fusionner & Nettoyer", "Merge & Clean")} "{group.name}"</span>
                 </button>
               ))}
             </div>
@@ -692,7 +697,7 @@ export default function AdminTenantsPage() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Rechercher par nom, téléphone, slug..."
+            placeholder={t("Rechercher par nom, téléphone, slug...", "Search by name, phone, slug...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-slate-800 border border-slate-700/80 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
@@ -714,8 +719,8 @@ export default function AdminTenantsPage() {
             onChange={(e) => setPlanFilter(e.target.value)}
             className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">Tous les Plans</option>
-            <option value="FREE">FREE (Gratuit)</option>
+            <option value="ALL">{t("Tous les Plans", "All Plans")}</option>
+            <option value="FREE">{t("FREE (Gratuit)", "FREE")}</option>
             <option value="BASIC">BASIC</option>
             <option value="PRO">PRO</option>
             <option value="BUSINESS">BUSINESS</option>
@@ -727,9 +732,9 @@ export default function AdminTenantsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
           >
-            <option value="ALL">Tous les Statuts</option>
-            <option value="ACTIVE">Actives Uniquement</option>
-            <option value="SUSPENDED">Suspendues</option>
+            <option value="ALL">{t("Tous les Statuts", "All Statuses")}</option>
+            <option value="ACTIVE">{t("Actives Uniquement", "Active Only")}</option>
+            <option value="SUSPENDED">{t("Suspendues", "Suspended")}</option>
           </select>
         </div>
       </div>
@@ -738,7 +743,7 @@ export default function AdminTenantsPage() {
       {isLoading && (
         <div className="text-center py-12">
           <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs text-slate-400 font-mono">Chargement des boutiques depuis Supabase...</p>
+          <p className="text-xs text-slate-400 font-mono">{t("Chargement des boutiques depuis Supabase...", "Loading stores from Supabase...")}</p>
         </div>
       )}
 
@@ -750,7 +755,7 @@ export default function AdminTenantsPage() {
             <span>{error}</span>
           </div>
           <button onClick={loadTenants} className="font-bold underline hover:text-white">
-            Réessayer
+            {t("Réessayer", "Retry")}
           </button>
         </div>
       )}
@@ -759,18 +764,18 @@ export default function AdminTenantsPage() {
       {!isLoading && (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {paginatedTenants.map((t) => {
-              const storesCount = t.stores?.length || 0;
-              const usersCount = t.users?.length || 0;
-              const productsCount = t._count?.products || 0;
-              const salesCount = t._count?.sales || 0;
-              const mainOwner = t.users?.find((u) => u.role === "OWNER")?.name || t.stores?.[0]?.ownerName || "Gérant";
+            {paginatedTenants.map((ten) => {
+              const storesCount = ten.stores?.length || 0;
+              const usersCount = ten.users?.length || 0;
+              const productsCount = ten._count?.products || 0;
+              const salesCount = ten._count?.sales || 0;
+              const mainOwner = ten.users?.find((u) => u.role === "OWNER")?.name || ten.stores?.[0]?.ownerName || t("Gérant", "Manager");
 
               return (
                 <div
-                  key={t.id}
+                  key={ten.id}
                   className={`bg-slate-900 rounded-3xl p-5 border transition-all flex flex-col justify-between ${
-                    t.isActive ? "border-slate-800 hover:border-slate-700" : "border-rose-900/40 bg-rose-950/10"
+                    ten.isActive ? "border-slate-800 hover:border-slate-700" : "border-rose-900/40 bg-rose-950/10"
                   }`}
                 >
                   <div>
@@ -779,28 +784,28 @@ export default function AdminTenantsPage() {
                       <div className="min-w-0 flex-1">
                         <button
                           type="button"
-                          onClick={() => handleOpenSidebar(t)}
+                          onClick={() => handleOpenSidebar(ten)}
                           className="text-left group flex items-center gap-1.5 transition-colors focus:outline-none w-full"
-                          title="Cliquer pour ouvrir la fiche détaillée"
+                          title={t("Cliquer pour ouvrir la fiche détaillée", "Click to open detailed view")}
                         >
                           <h3 className="font-black text-white text-base truncate group-hover:text-blue-400 transition-colors">
-                            {t.name}
+                            {ten.name}
                           </h3>
                           <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all shrink-0" />
                         </button>
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           <span className="text-[10px] text-slate-400 font-mono truncate">
-                            ID: {t.id.slice(0, 13)}...
+                            ID: {ten.id.slice(0, 13)}...
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${
-                              t.isActive
+                              ten.isActive
                                 ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                                 : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
                             }`}
                           >
-                            <span className={`w-1.5 h-1.5 rounded-full ${t.isActive ? "bg-emerald-400" : "bg-rose-400"}`} />
-                            {t.isActive ? "Actif" : "Suspendu"}
+                            <span className={`w-1.5 h-1.5 rounded-full ${ten.isActive ? "bg-emerald-400" : "bg-rose-400"}`} />
+                            {ten.isActive ? t("Actif", "Active") : t("Suspendu", "Suspended")}
                           </span>
                         </div>
                       </div>
@@ -808,16 +813,16 @@ export default function AdminTenantsPage() {
                       {/* Plan Badge */}
                       <span
                         className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 ${
-                          t.plan === "BUSINESS"
+                          ten.plan === "BUSINESS"
                             ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
-                            : t.plan === "PRO"
+                            : ten.plan === "PRO"
                             ? "bg-blue-500/20 text-blue-300 border-blue-500/40"
-                            : t.plan === "BASIC"
+                            : ten.plan === "BASIC"
                             ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
                             : "bg-slate-800 text-slate-400 border-slate-700"
                         }`}
                       >
-                        {t.plan}
+                        {ten.plan}
                       </span>
                     </div>
 
@@ -827,32 +832,32 @@ export default function AdminTenantsPage() {
                         <UserIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                         <span className="truncate text-slate-300 font-medium">{mainOwner}</span>
                       </div>
-                      {t.phone && (
+                      {ten.phone && (
                         <div className="flex items-center gap-2">
                           <Phone className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                          <span className="font-mono text-slate-300">{t.phone}</span>
+                          <span className="font-mono text-slate-300">{ten.phone}</span>
                         </div>
                       )}
                       <div className="flex items-center gap-2 text-[11px] text-slate-500">
                         <Calendar className="w-3.5 h-3.5 shrink-0" />
-                        <span>Inscrit le {new Date(t.createdAt).toLocaleDateString("fr-FR")}</span>
+                        <span>{t("Inscrit le", "Registered on")} {new Date(ten.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR")}</span>
                       </div>
                     </div>
 
                     {/* Multi-Stores Network Badges */}
-                    {t.stores && t.stores.length > 1 && (
+                    {ten.stores && ten.stores.length > 1 && (
                       <div className="mb-4 p-2.5 bg-slate-800/90 rounded-2xl border border-blue-500/30 text-xs space-y-1.5">
                         <div className="flex items-center justify-between text-blue-400 font-bold text-[11px]">
                           <span className="flex items-center gap-1.5">
                             <StoreIcon className="w-3.5 h-3.5" />
-                            <span>Réseau Multi-Boutiques ({t.stores.length})</span>
+                            <span>{t("Réseau Multi-Boutiques", "Multi-Store Network")} ({ten.stores.length})</span>
                           </span>
                           <span className="text-[10px] bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded font-mono font-bold">
-                            Même Propriétaire
+                            {t("Même Propriétaire", "Same Owner")}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-1.5 pt-0.5">
-                          {t.stores.map((st) => (
+                          {ten.stores.map((st) => (
                             <span
                               key={st.id}
                               className="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-medium text-[10px] flex items-center gap-1"
@@ -871,19 +876,19 @@ export default function AdminTenantsPage() {
                     {/* Metrics Grid */}
                     <div className="grid grid-cols-4 gap-1.5 bg-slate-800/60 p-2.5 rounded-2xl border border-slate-800/80 mb-4 text-center">
                       <div>
-                        <span className="block text-[9px] uppercase font-bold text-slate-400 font-mono">Dépôts</span>
+                        <span className="block text-[9px] uppercase font-bold text-slate-400 font-mono">{t("Dépôts", "Stores")}</span>
                         <span className="text-xs font-black text-white">{storesCount}</span>
                       </div>
                       <div>
-                        <span className="block text-[9px] uppercase font-bold text-slate-400 font-mono">Staff</span>
+                        <span className="block text-[9px] uppercase font-bold text-slate-400 font-mono">{t("Staff", "Staff")}</span>
                         <span className="text-xs font-black text-white">{usersCount}</span>
                       </div>
                       <div>
-                        <span className="block text-[9px] uppercase font-bold text-slate-400 font-mono">Articles</span>
+                        <span className="block text-[9px] uppercase font-bold text-slate-400 font-mono">{t("Articles", "Items")}</span>
                         <span className="text-xs font-black text-white">{productsCount}</span>
                       </div>
                       <div>
-                        <span className="block text-[9px] uppercase font-bold text-slate-400 font-mono">Ventes</span>
+                        <span className="block text-[9px] uppercase font-bold text-slate-400 font-mono">{t("Ventes", "Sales")}</span>
                         <span className="text-xs font-black text-emerald-400">{salesCount}</span>
                       </div>
                     </div>
@@ -893,63 +898,63 @@ export default function AdminTenantsPage() {
                   <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => handleOpenChangePlanModal(t)}
+                        onClick={() => handleOpenChangePlanModal(ten)}
                         className="px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-xs font-bold transition-all flex items-center gap-1"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-                        <span>Abonnement</span>
+                        <span>{t("Abonnement", "Subscription")}</span>
                       </button>
 
                       <button
-                        onClick={() => handleToggleStatus(t)}
+                        onClick={() => handleToggleStatus(ten)}
                         className={`px-2 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-                          t.isActive
+                          ten.isActive
                             ? "bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20"
                             : "bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20"
                         }`}
-                        title={t.isActive ? "Suspendre l'accès" : "Réactiver le commerce"}
+                        title={ten.isActive ? t("Suspendre l'accès", "Suspend access") : t("Réactiver le commerce", "Reactivate business")}
                       >
-                        {t.isActive ? "Suspendre" : "Activer"}
+                        {ten.isActive ? t("Suspendre", "Suspend") : t("Activer", "Activate")}
                       </button>
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      {t.phone && (
+                      {ten.phone && (
                         <a
-                          href={`https://wa.me/${t.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                          href={`https://wa.me/${ten.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
                             `Bonjour ${
-                              t.users?.find((u) => u.role === "OWNER")?.name || t.name
-                            }, nous vous confirmons que votre commerce "${t.name}" a été activé avec succès sur Kuettu Global POS ! 🎉\n\nVous pouvez dès maintenant vous connecter à votre caisse sur https://globalpos.app/auth/login avec votre numéro (${t.phone}) et votre code PIN.\n\nNotre équipe reste à votre entière écoute.`
+                              ten.users?.find((u) => u.role === "OWNER")?.name || ten.name
+                            }, nous vous confirmons que votre commerce "${ten.name}" a été activé avec succès sur Kuettu Global POS ! 🎉\n\nVous pouvez dès maintenant vous connecter à votre caisse sur https://globalpos.app/auth/login avec votre numéro (${ten.phone}) et votre code PIN.\n\nNotre équipe reste à votre entière écoute.`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 transition-colors"
-                          title="Notifier le gérant par WhatsApp"
+                          title={t("Notifier le gérant par WhatsApp", "Notify manager via WhatsApp")}
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                         </a>
                       )}
 
                       <button
-                        onClick={() => handleCleanTenantData(t)}
+                        onClick={() => handleCleanTenantData(ten)}
                         className="p-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 transition-colors"
-                        title="Nettoyer / Purger toutes les données (ventes, articles, clients)"
+                        title={t("Nettoyer / Purger toutes les données (ventes, articles, clients)", "Clean / Purge all data (sales, items, customers)")}
                       >
                         <Eraser className="w-3.5 h-3.5" />
                       </button>
 
                       <button
-                        onClick={() => handleOpenEditModal(t)}
+                        onClick={() => handleOpenEditModal(ten)}
                         className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-                        title="Modifier la boutique"
+                        title={t("Modifier la boutique", "Edit store")}
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
 
                       <button
-                        onClick={() => handleDeleteTenant(t)}
+                        onClick={() => handleDeleteTenant(ten)}
                         className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
-                        title="Supprimer définitivement"
+                        title={t("Supprimer définitivement", "Permanently delete")}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -977,7 +982,7 @@ export default function AdminTenantsPage() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <Building className="w-5 h-5 text-blue-400" />
-                <h3 className="font-bold text-white text-base">Enregistrer une Nouvelle Boutique</h3>
+                <h3 className="font-bold text-white text-base">{t("Enregistrer une Nouvelle Boutique", "Register a New Store")}</h3>
               </div>
               <button
                 onClick={() => setIsAddTenantModalOpen(false)}
@@ -990,12 +995,12 @@ export default function AdminTenantsPage() {
             <form onSubmit={handleCreateTenantSubmit} className="space-y-3.5">
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">
-                  Nom du Commerce / Boutique *
+                  {t("Nom du Commerce / Boutique *", "Business / Store Name *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Alimentation Générale Victoire"
+                  placeholder={t("Ex: Alimentation Générale Victoire", "Ex: Victoire General Store")}
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -1005,7 +1010,7 @@ export default function AdminTenantsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-slate-300 block mb-1">
-                    Nom du Propriétaire / Gérant *
+                    {t("Nom du Propriétaire / Gérant *", "Owner / Manager Name *")}
                   </label>
                   <input
                     type="text"
@@ -1019,7 +1024,7 @@ export default function AdminTenantsPage() {
 
                 <div>
                   <label className="text-xs font-bold text-slate-300 block mb-1">
-                    Téléphone (Mobile Money) *
+                    {t("Téléphone (Mobile Money) *", "Phone (Mobile Money) *")}
                   </label>
                   <input
                     type="text"
@@ -1034,38 +1039,38 @@ export default function AdminTenantsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Devise Principale</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Devise Principale", "Primary Currency")}</label>
                   <select
                     value={formCurrency}
                     onChange={(e) => setFormCurrency(e.target.value)}
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   >
-                    <option value="CDF">Franc Congolais (CDF)</option>
-                    <option value="USD">Dollar Américain (USD $)</option>
-                    <option value="XOF">Franc CFA (XOF)</option>
+                    <option value="CDF">{t("Franc Congolais (CDF)", "Congolese Franc (CDF)")}</option>
+                    <option value="USD">{t("Dollar Américain (USD $)", "US Dollar (USD $)")}</option>
+                    <option value="XOF">{t("Franc CFA (XOF)", "CFA Franc (XOF)")}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Forfait Initial</label>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">{t("Forfait Initial", "Initial Plan")}</label>
                   <select
                     value={formPlan}
                     onChange={(e) => setFormPlan(e.target.value as SubscriptionPlan)}
                     className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   >
-                    <option value="FREE">Gratuit (Découverte)</option>
-                    <option value="BASIC">Basique</option>
-                    <option value="PRO">PRO (Recommandé)</option>
-                    <option value="BUSINESS">BUSINESS (Multi-Caisses)</option>
+                    <option value="FREE">{t("Gratuit (Découverte)", "Free (Discovery)")}</option>
+                    <option value="BASIC">{t("Basique", "Basic")}</option>
+                    <option value="PRO">{t("PRO (Recommandé)", "PRO (Recommended)")}</option>
+                    <option value="BUSINESS">{t("BUSINESS (Multi-Caisses)", "BUSINESS (Multi-Registers)")}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Activité / Secteur</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Activité / Secteur", "Business / Sector")}</label>
                 <input
                   type="text"
-                  placeholder="Ex: Pharmacie, Quincaillerie, Supermarché, Restaurant..."
+                  placeholder={t("Ex: Pharmacie, Quincaillerie, Supermarché, Restaurant...", "Ex: Pharmacy, Hardware, Supermarket, Restaurant...")}
                   value={formBusinessType}
                   onChange={(e) => setFormBusinessType(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -1073,7 +1078,7 @@ export default function AdminTenantsPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Adresse Physique</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Adresse Physique", "Physical Address")}</label>
                 <input
                   type="text"
                   placeholder="Ex: Av. Victoire, Matonge, Kinshasa"
@@ -1085,7 +1090,7 @@ export default function AdminTenantsPage() {
 
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">
-                  Code PIN Caisse par défaut (4 chiffres)
+                  {t("Code PIN Caisse par défaut (4 chiffres)", "Default POS PIN Code (4 digits)")}
                 </label>
                 <input
                   type="password"
@@ -1102,14 +1107,14 @@ export default function AdminTenantsPage() {
                   onClick={() => setIsAddTenantModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition-colors"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow-lg shadow-blue-600/30 transition-all"
                 >
-                  {isSubmitting ? "Création en cours..." : "Créer dans Supabase"}
+                  {isSubmitting ? t("Création en cours...", "Creating...") : t("Créer dans Supabase", "Create in Supabase")}
                 </button>
               </div>
             </form>
@@ -1122,7 +1127,7 @@ export default function AdminTenantsPage() {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="font-bold text-white text-base">Modifier {selectedTenant.name}</h3>
+              <h3 className="font-bold text-white text-base">{t("Modifier", "Edit")} {selectedTenant.name}</h3>
               <button
                 onClick={() => setIsEditTenantModalOpen(false)}
                 className="text-slate-400 hover:text-white p-1"
@@ -1133,7 +1138,7 @@ export default function AdminTenantsPage() {
 
             <form onSubmit={handleEditTenantSubmit} className="space-y-3">
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Nom</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Nom", "Name")}</label>
                 <input
                   type="text"
                   required
@@ -1144,7 +1149,7 @@ export default function AdminTenantsPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Téléphone</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Téléphone", "Phone")}</label>
                 <input
                   type="text"
                   value={formPhone}
@@ -1154,10 +1159,10 @@ export default function AdminTenantsPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Activité / Secteur</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Activité / Secteur", "Business / Sector")}</label>
                 <input
                   type="text"
-                  placeholder="Ex: Pharmacie, Quincaillerie, Plastiques..."
+                  placeholder={t("Ex: Pharmacie, Quincaillerie, Plastiques...", "Ex: Pharmacy, Hardware, Plastics...")}
                   value={formBusinessType}
                   onChange={(e) => setFormBusinessType(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -1165,15 +1170,15 @@ export default function AdminTenantsPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-300 block mb-1">Devise</label>
+                <label className="text-xs font-bold text-slate-300 block mb-1">{t("Devise", "Currency")}</label>
                 <select
                   value={formCurrency}
                   onChange={(e) => setFormCurrency(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                 >
-                  <option value="CDF">Franc Congolais (CDF)</option>
-                  <option value="USD">Dollar Américain (USD $)</option>
-                  <option value="XOF">Franc CFA (XOF)</option>
+                  <option value="CDF">{t("Franc Congolais (CDF)", "Congolese Franc (CDF)")}</option>
+                  <option value="USD">{t("Dollar Américain (USD $)", "US Dollar (USD $)")}</option>
+                  <option value="XOF">{t("Franc CFA (XOF)", "CFA Franc (XOF)")}</option>
                 </select>
               </div>
 
@@ -1183,14 +1188,14 @@ export default function AdminTenantsPage() {
                   onClick={() => setIsEditTenantModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white"
                 >
-                  {isSubmitting ? "Enregistrement..." : "Sauvegarder"}
+                  {isSubmitting ? t("Enregistrement...", "Saving...") : t("Sauvegarder", "Save")}
                 </button>
               </div>
             </form>
@@ -1207,13 +1212,13 @@ export default function AdminTenantsPage() {
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[11px] font-bold">
                   <Sparkles className="w-3 h-3 text-blue-400" />
-                  <span>Activation Manuelle & Facturation</span>
+                  <span>{t("Activation Manuelle & Facturation", "Manual Activation & Billing")}</span>
                 </div>
                 <h3 className="font-black text-white text-lg sm:text-xl">
-                  Modifier le Forfait : {selectedTenant.name}
+                  {t("Modifier le Forfait :", "Change Plan:")} {selectedTenant.name}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Devise du commerce : <b className="text-white">{selectedTenant.currency}</b> • Forfait actuel : <b className="text-blue-400">{selectedTenant.plan}</b>
+                  {t("Devise du commerce :", "Store currency:")} <b className="text-white">{selectedTenant.currency}</b> • {t("Forfait actuel :", "Current plan:")} <b className="text-blue-400">{selectedTenant.plan}</b>
                 </p>
               </div>
               <button
@@ -1228,14 +1233,14 @@ export default function AdminTenantsPage() {
               {/* 1. PLAN SELECTION */}
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-2">
-                  1. Sélectionner le Forfait
+                  {t("1. Sélectionner le Forfait", "1. Select Plan")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { key: "FREE", name: "Découverte", desc: "Gratuit • Quota limité" },
-                    { key: "BASIC", name: "Basic", desc: "1 Caisse • Standard" },
-                    { key: "PRO", name: "PRO", desc: "Multi-caisses • Mobile Money" },
-                    { key: "BUSINESS", name: "BUSINESS", desc: "Multi-dépôts • Réseau" },
+                    { key: "FREE", name: t("Découverte", "Discovery"), desc: t("Gratuit • Quota limité", "Free • Limited quota") },
+                    { key: "BASIC", name: "Basic", desc: t("1 Caisse • Standard", "1 Register • Standard") },
+                    { key: "PRO", name: "PRO", desc: t("Multi-caisses • Mobile Money", "Multi-register • Mobile Money") },
+                    { key: "BUSINESS", name: "BUSINESS", desc: t("Multi-dépôts • Réseau", "Multi-warehouse • Network") },
                   ].map((item) => {
                     const isSelected = newPlanChoice === item.key;
                     const price = getPlanPriceInfo(item.key as SubscriptionPlan, selectedTenant.currency);
@@ -1266,7 +1271,7 @@ export default function AdminTenantsPage() {
               {/* 2. ACTIVATION TYPE (PAYANT VS GRATUIT) */}
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-2">
-                  2. Type d'Activation
+                  {t("2. Type d'Activation", "2. Activation Type")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -1279,7 +1284,7 @@ export default function AdminTenantsPage() {
                     }`}
                   >
                     <DollarSign className="w-3.5 h-3.5" />
-                    <span>Payant (Perçu)</span>
+                    <span>{t("Payant (Perçu)", "Paid (Collected)")}</span>
                   </button>
 
                   <button
@@ -1292,7 +1297,7 @@ export default function AdminTenantsPage() {
                     }`}
                   >
                     <Gift className="w-3.5 h-3.5" />
-                    <span>Offert / Gratuit</span>
+                    <span>{t("Offert / Gratuit", "Complimentary / Free")}</span>
                   </button>
                 </div>
               </div>
@@ -1300,8 +1305,8 @@ export default function AdminTenantsPage() {
               {/* 3. DURATION (MONTHS) */}
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1.5 flex items-center justify-between">
-                  <span>3. Durée de l'Abonnement (Nombre de mois)</span>
-                  <span className="text-blue-400 font-bold font-mono">{planMonths} mois</span>
+                  <span>{t("3. Durée de l'Abonnement (Nombre de mois)", "3. Subscription Duration (Months)")}</span>
+                  <span className="text-blue-400 font-bold font-mono">{planMonths} {t("mois", "mo")}</span>
                 </label>
                 <div className="flex items-center gap-1.5">
                   {[1, 2, 3, 6, 12].map((m) => (
@@ -1315,7 +1320,7 @@ export default function AdminTenantsPage() {
                           : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white border border-slate-700/60"
                       }`}
                     >
-                      {m === 12 ? "1 an (12m)" : `${m}m`}
+                      {m === 12 ? t("1 an (12m)", "1 yr (12m)") : `${m}m`}
                     </button>
                   ))}
                 </div>
@@ -1327,7 +1332,7 @@ export default function AdminTenantsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                        Montant Total Perçu ({selectedTenant.currency})
+                        {t("Montant Total Perçu", "Total Amount Collected")} ({selectedTenant.currency})
                       </label>
                       <input
                         type="number"
@@ -1341,32 +1346,32 @@ export default function AdminTenantsPage() {
 
                     <div>
                       <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                        Mode de Règlement Perçu
+                        {t("Mode de Règlement Perçu", "Payment Method")}
                       </label>
                       <select
                         value={paymentMethod}
                         onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
                         className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                       >
-                        <option value="CASH">Espèces (Cash en mains)</option>
-                        <option value="MPESA">M-Pesa Direct (Hors PawaPay)</option>
+                        <option value="CASH">{t("Espèces (Cash en mains)", "Cash")}</option>
+                        <option value="MPESA">{t("M-Pesa Direct (Hors PawaPay)", "M-Pesa Direct (Outside PawaPay)")}</option>
                         <option value="AIRTEL_MONEY">Airtel Money Direct</option>
                         <option value="ORANGE_MONEY">Orange Money Direct</option>
                         <option value="AFRIMONEY">AfriMoney Direct</option>
                         <option value="WAVE">Wave Direct</option>
                         <option value="MTN_MOMO">MTN MoMo Direct</option>
-                        <option value="CARD">Virement bancaire / Carte</option>
+                        <option value="CARD">{t("Virement bancaire / Carte", "Bank transfer / Card")}</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
                     <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                      N° Reçu / Réf. Transaction (Optionnel)
+                      {t("N° Reçu / Réf. Transaction (Optionnel)", "Receipt # / Transaction Ref (Optional)")}
                     </label>
                     <input
                       type="text"
-                      placeholder="Ex: BORD-2026-08 / Reçu Espèces #892"
+                      placeholder={t("Ex: BORD-2026-08 / Reçu Espèces #892", "Ex: BORD-2026-08 / Cash Receipt #892")}
                       value={receiptRef}
                       onChange={(e) => setReceiptRef(e.target.value)}
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 font-mono"
@@ -1377,17 +1382,17 @@ export default function AdminTenantsPage() {
                 <div className="space-y-2 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs">
                   <div className="flex items-center gap-2 font-bold">
                     <Gift className="w-4 h-4 text-amber-400" />
-                    <span>Activation Gracieuse / Offerte (0 {selectedTenant.currency})</span>
+                    <span>{t("Activation Gracieuse / Offerte", "Complimentary / Free Activation")} (0 {selectedTenant.currency})</span>
                   </div>
                   <div>
                     <label className="text-[11px] text-amber-300 font-semibold block mb-1">
-                      Motif de l'offre
+                      {t("Motif de l'offre", "Offer reason")}
                     </label>
                     <input
                       type="text"
                       value={freeReason}
                       onChange={(e) => setFreeReason(e.target.value)}
-                      placeholder="Ex: Partenariat, Essai prolongé, Geste commercial"
+                      placeholder={t("Ex: Partenariat, Essai prolongé, Geste commercial", "Ex: Partnership, Extended trial, Commercial gesture")}
                       className="w-full bg-slate-900 border border-amber-500/30 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
                     />
                   </div>
@@ -1399,7 +1404,7 @@ export default function AdminTenantsPage() {
                 const now = new Date();
                 const expiry = new Date(now);
                 expiry.setMonth(expiry.getMonth() + planMonths);
-                const formattedExpiry = expiry.toLocaleDateString("fr-FR", {
+                const formattedExpiry = expiry.toLocaleDateString(isEn ? "en-US" : "fr-FR", {
                   day: "2-digit",
                   month: "long",
                   year: "numeric",
@@ -1408,7 +1413,7 @@ export default function AdminTenantsPage() {
                 return (
                   <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-950 to-slate-900 border border-slate-800 space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400">Date d'échéance calculée :</span>
+                      <span className="text-slate-400">{t("Date d'échéance calculée :", "Calculated expiration date:")}</span>
                       <span className="font-mono font-bold text-emerald-400 flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5" />
                         <span>{formattedExpiry}</span>
@@ -1416,12 +1421,12 @@ export default function AdminTenantsPage() {
                     </div>
 
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400">Montant total facturé :</span>
+                      <span className="text-slate-400">{t("Montant total facturé :", "Total billed amount:")}</span>
                       <span className="font-mono font-extrabold text-white text-sm">
                         {isFreeActivation ? (
-                          <span className="text-amber-400">0 {selectedTenant.currency} (Offert)</span>
+                          <span className="text-amber-400">0 {selectedTenant.currency} ({t("Offert", "Free")})</span>
                         ) : (
-                          `${Number(planAmount).toLocaleString("fr-FR")} ${selectedTenant.currency}`
+                          `${Number(planAmount).toLocaleString(isEn ? "en-US" : "fr-FR")} ${selectedTenant.currency}`
                         )}
                       </span>
                     </div>
@@ -1429,7 +1434,7 @@ export default function AdminTenantsPage() {
                     <div className="pt-2 border-t border-slate-800/80 flex items-center gap-1.5 text-[10px] text-slate-400">
                       <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                       <span>
-                        Une facture officielle d'abonnement sera générée et consultable par la boutique dans son espace Forfait.
+                        {t("Une facture officielle d'abonnement sera générée et consultable par la boutique dans son espace Forfait.", "An official subscription invoice will be generated and viewable by the store in its Plan section.")}
                       </span>
                     </div>
                   </div>
@@ -1443,7 +1448,7 @@ export default function AdminTenantsPage() {
                   onClick={() => setIsChangePlanModalOpen(false)}
                   className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition-colors"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -1453,12 +1458,12 @@ export default function AdminTenantsPage() {
                   {isSubmitting ? (
                     <>
                       <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Enregistrement & Facturation...</span>
+                      <span>{t("Enregistrement & Facturation...", "Saving & Billing...")}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Valider & Générer la Facture</span>
+                      <span>{t("Valider & Générer la Facture", "Validate & Generate Invoice")}</span>
                     </>
                   )}
                 </button>
@@ -1473,16 +1478,16 @@ export default function AdminTenantsPage() {
         tenant={sidebarTenant}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
-        onEdit={(t) => {
+        onEdit={(ten) => {
           setIsSidebarOpen(false);
-          handleOpenEditModal(t);
+          handleOpenEditModal(ten);
         }}
-        onChangePlan={(t) => {
+        onChangePlan={(ten) => {
           setIsSidebarOpen(false);
-          handleOpenChangePlanModal(t);
+          handleOpenChangePlanModal(ten);
         }}
-        onToggleStatus={(t) => {
-          handleToggleStatus(t);
+        onToggleStatus={(ten) => {
+          handleToggleStatus(ten);
         }}
       />
 
@@ -1490,7 +1495,7 @@ export default function AdminTenantsPage() {
       <AdminPasswordConfirmModal
         isOpen={securityModal.isOpen}
         actionType={securityModal.actionType}
-        tenantName={securityModal.tenant?.name || "Boutique"}
+        tenantName={securityModal.tenant?.name || t("Boutique", "Store")}
         onClose={() => setSecurityModal((prev) => ({ ...prev, isOpen: false }))}
         onConfirm={handleExecuteSecurityAction}
         isProcessing={isSecurityProcessing}
@@ -1504,10 +1509,10 @@ export default function AdminTenantsPage() {
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[11px] font-bold">
                   <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Résolution & Fusion des Doublons</span>
+                  <span>{t("Résolution & Fusion des Doublons", "Duplicate Resolution & Merge")}</span>
                 </div>
                 <h3 className="font-black text-white text-lg">
-                  Fusionner les comptes : {selectedDupGroup.name}
+                  {t("Fusionner les comptes :", "Merge accounts:")} {selectedDupGroup.name}
                 </h3>
               </div>
               <button
@@ -1519,7 +1524,7 @@ export default function AdminTenantsPage() {
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
-              Le système va conserver la boutique principale active (avec ses articles, ventes et dépôts) et y rattacher les utilisateurs avant de supprimer le compte doublon vide.
+              {t("Le système va conserver la boutique principale active (avec ses articles, ventes et dépôts) et y rattacher les utilisateurs avant de supprimer le compte doublon vide.", "The system will keep the active primary store (with its items, sales, and warehouses) and attach users to it before deleting the empty duplicate account.")}
             </p>
 
             {/* Comparison Cards */}
@@ -1530,11 +1535,11 @@ export default function AdminTenantsPage() {
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     <span className="font-black text-xs text-emerald-300 uppercase tracking-wider">
-                      Compte Principal à Conserver
+                      {t("Compte Principal à Conserver", "Primary Account to Keep")}
                     </span>
                   </div>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
-                    Plan {selectedDupGroup.primary.plan}
+                    {t("Plan", "Plan")} {selectedDupGroup.primary.plan}
                   </span>
                 </div>
 
@@ -1547,25 +1552,25 @@ export default function AdminTenantsPage() {
 
                 <div className="grid grid-cols-4 gap-1.5 bg-slate-950/60 p-2 rounded-xl text-center text-[10px] font-mono">
                   <div>
-                    <span className="text-slate-400 block text-[9px]">DÉPÔTS</span>
+                    <span className="text-slate-400 block text-[9px]">{t("DÉPÔTS", "STORES")}</span>
                     <span className="font-bold text-white">{selectedDupGroup.primary.stores?.length || 0}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[9px]">STAFF</span>
+                    <span className="text-slate-400 block text-[9px]">{t("STAFF", "STAFF")}</span>
                     <span className="font-bold text-white">{selectedDupGroup.primary.users?.length || 0}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[9px]">ARTICLES</span>
+                    <span className="text-slate-400 block text-[9px]">{t("ARTICLES", "ITEMS")}</span>
                     <span className="font-bold text-white">{selectedDupGroup.primary._count?.products || 0}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[9px]">VENTES</span>
+                    <span className="text-slate-400 block text-[9px]">{t("VENTES", "SALES")}</span>
                     <span className="font-bold text-emerald-400">{selectedDupGroup.primary._count?.sales || 0}</span>
                   </div>
                 </div>
 
                 <div className="text-[11px] text-slate-400">
-                  Gérant : <b className="text-slate-200">{selectedDupGroup.primary.users?.find((u) => u.role === "OWNER")?.name || selectedDupGroup.primary.name}</b> • Tél : {selectedDupGroup.primary.phone || "N/A"}
+                  {t("Gérant :", "Manager:")} <b className="text-slate-200">{selectedDupGroup.primary.users?.find((u) => u.role === "OWNER")?.name || selectedDupGroup.primary.name}</b> • {t("Tél :", "Phone:")} {selectedDupGroup.primary.phone || "N/A"}
                 </div>
               </div>
 
@@ -1576,11 +1581,11 @@ export default function AdminTenantsPage() {
                     <div className="flex items-center gap-2">
                       <Trash2 className="w-4 h-4 text-rose-400" />
                       <span className="font-black text-xs text-rose-300 uppercase tracking-wider">
-                        Compte Doublon à Fusionner & Supprimer
+                        {t("Compte Doublon à Fusionner & Supprimer", "Duplicate Account to Merge & Delete")}
                       </span>
                     </div>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold">
-                      Plan {dup.plan}
+                      {t("Plan", "Plan")} {dup.plan}
                     </span>
                   </div>
 
@@ -1593,25 +1598,25 @@ export default function AdminTenantsPage() {
 
                   <div className="grid grid-cols-4 gap-1.5 bg-slate-950/60 p-2 rounded-xl text-center text-[10px] font-mono">
                     <div>
-                      <span className="text-slate-400 block text-[9px]">DÉPÔTS</span>
+                      <span className="text-slate-400 block text-[9px]">{t("DÉPÔTS", "STORES")}</span>
                       <span className="font-bold text-white">{dup.stores?.length || 0}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[9px]">STAFF</span>
+                      <span className="text-slate-400 block text-[9px]">{t("STAFF", "STAFF")}</span>
                       <span className="font-bold text-white">{dup.users?.length || 0}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[9px]">ARTICLES</span>
+                      <span className="text-slate-400 block text-[9px]">{t("ARTICLES", "ITEMS")}</span>
                       <span className="font-bold text-white">{dup._count?.products || 0}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[9px]">VENTES</span>
+                      <span className="text-slate-400 block text-[9px]">{t("VENTES", "SALES")}</span>
                       <span className="font-bold text-white">{dup._count?.sales || 0}</span>
                     </div>
                   </div>
 
                   <div className="text-[11px] text-slate-400">
-                    Gérant : <b className="text-slate-200">{dup.users?.find((u) => u.role === "OWNER")?.name || dup.name}</b> • Tél : {dup.phone || "N/A"}
+                    {t("Gérant :", "Manager:")} <b className="text-slate-200">{dup.users?.find((u) => u.role === "OWNER")?.name || dup.name}</b> • {t("Tél :", "Phone:")} {dup.phone || "N/A"}
                   </div>
                 </div>
               ))}
@@ -1623,7 +1628,7 @@ export default function AdminTenantsPage() {
                 onClick={() => setIsDeduplicateModalOpen(false)}
                 className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition-colors"
               >
-                Annuler
+                {t("Annuler", "Cancel")}
               </button>
               <button
                 type="button"
@@ -1634,12 +1639,12 @@ export default function AdminTenantsPage() {
                 {isMergingDuplicates ? (
                   <>
                     <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Fusion en cours...</span>
+                    <span>{t("Fusion en cours...", "Merging...")}</span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Fusionner & Supprimer le Doublon</span>
+                    <span>{t("Fusionner & Supprimer le Doublon", "Merge & Delete Duplicate")}</span>
                   </>
                 )}
               </button>

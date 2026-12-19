@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, generateUUID, enqueueSync, DEFAULT_STORE_ID } from "@/lib/db/dexie-db";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { useSync } from "@/lib/sync/sync-context";
 import { PinLockScreen } from "@/components/auth/pin-lock-screen";
 import { PaginationControl } from "@/components/shared/pagination-control";
@@ -41,6 +42,7 @@ import {
 export default function CustomersPage() {
   const { tenant, store, user, isAuthenticated, isLoading, isWaiter } = useAuth();
   const { formatMoney } = useSync();
+  const { t, isEn } = useLanguage();
 
   const currentTenantId = tenant?.id;
   const currentStoreId = store?.id || DEFAULT_STORE_ID;
@@ -132,7 +134,7 @@ export default function CustomersPage() {
     if (it.productId && productsMap.has(it.productId)) {
       return productsMap.get(it.productId)!;
     }
-    return it.productName || "Article";
+    return it.productName || t("Article", "Item");
   };
 
   // Auto-backfill missing productNames in Dexie saleItems
@@ -284,14 +286,14 @@ export default function CustomersPage() {
       <div className="flex-1 flex items-center justify-center bg-slate-100">
         <div className="text-center text-slate-400">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Chargement des clients...</p>
+          <p className="text-xs">{t("Chargement des clients...", "Loading customers...")}</p>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Gestion Clients Verrouillée" />;
+    return <PinLockScreen title={t("Gestion Clients Verrouillée", "Customer Management Locked")} />;
   }
 
   if (isWaiter) {
@@ -301,15 +303,15 @@ export default function CustomersPage() {
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Accès Restreint</h3>
+          <h3 className="text-base font-bold text-slate-900">{t("Accès Restreint", "Restricted Access")}</h3>
           <p className="text-xs text-slate-500">
-            Le répertoire et la gestion des clients sont réservés aux caissiers et gérants.
+            {t("Le répertoire et la gestion des clients sont réservés aux caissiers et gérants.", "Customer directory and management are reserved for cashiers and managers.")}
           </p>
           <Link
             href="/pos"
             className="inline-block py-2.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all"
           >
-            Retourner à la Caisse
+            {t("Retourner à la Caisse", "Return to POS")}
           </Link>
         </div>
       </div>
@@ -391,7 +393,7 @@ export default function CustomersPage() {
   };
 
   const handleDeleteCustomer = async (id: string) => {
-    if (confirm("Supprimer ce client ? Ses transactions passées resteront enregistrées.")) {
+    if (confirm(t("Supprimer ce client ? Ses transactions passées resteront enregistrées.", "Delete this customer? Their past transactions will remain recorded."))) {
       await db.customers.delete(id);
       await enqueueSync({
         tenantId: currentTenantId,
@@ -407,7 +409,9 @@ export default function CustomersPage() {
   const getWhatsAppThankYouUrl = (customer: Customer, amountSpent: number, rank: number) => {
     const phone = customer.phone ? customer.phone.replace(/[^0-9]/g, "") : "";
     const storeName = store?.name || tenant?.name || "Kuettu Shop";
-    const text = `🌟 *REMERCIEMENT FIDÉLITÉ - ${storeName}*\n\nBonjour ${customer.name} !\nToute l'équipe de *${storeName}* vous remercie chaleureusement pour votre fidélité.\n\n🏆 Vous faites partie de nos *Meilleurs Clients* (${formatMoney(amountSpent)} d'achats réalisés).\n\nÀ très bientôt dans notre boutique !`;
+    const text = isEn
+      ? `🌟 *LOYALTY THANK YOU - ${storeName}*\n\nHello ${customer.name}!\nThe entire team at *${storeName}* warmly thanks you for your loyalty.\n\n🏆 You are one of our *Top Customers* (${formatMoney(amountSpent)} in purchases).\n\nSee you very soon in our store!`
+      : `🌟 *REMERCIEMENT FIDÉLITÉ - ${storeName}*\n\nBonjour ${customer.name} !\nToute l'équipe de *${storeName}* vous remercie chaleureusement pour votre fidélité.\n\n🏆 Vous faites partie de nos *Meilleurs Clients* (${formatMoney(amountSpent)} d'achats réalisés).\n\nÀ très bientôt dans notre boutique !`;
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   };
 

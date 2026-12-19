@@ -383,3 +383,21 @@ body {
   color: #ffffff !important;
 }
 
+/* Lenis smooth scroll compatibility (prevents h-full height lock) */
+html.lenis,
+html.lenis body {
+  height: auto !important;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+

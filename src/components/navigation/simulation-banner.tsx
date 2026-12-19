@@ -4,9 +4,11 @@ import React, { useState } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { Crown, Sparkles, X, ArrowRight, ShieldCheck, Lock, AlertTriangle, KeyRound } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function SimulationBanner() {
   const router = useRouter();
+  const { t } = useLanguage();
   const { user, isOwner, role, isSimulating, restoreOwnerRole, terminalUsers } = useAuth();
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState("");
@@ -26,9 +28,9 @@ export function SimulationBanner() {
 
   const roleName =
     role === "WAITER"
-      ? "Serveur / Serveuse"
+      ? t("Serveur / Serveuse", "Waiter / Waitress")
       : role === "CASHIER"
-      ? "Caissier / Caissière"
+      ? t("Caissier / Caissière", "Cashier")
       : "Manager";
 
   const handleDirectRestore = async () => {
@@ -49,7 +51,7 @@ export function SimulationBanner() {
   const handleVerifyPinAndRestore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (pinInput.length < 4) {
-      setPinError("Code PIN à 4 chiffres requis.");
+      setPinError(t("Code PIN à 4 chiffres requis.", "4-digit PIN code required."));
       return;
     }
 
@@ -61,7 +63,7 @@ export function SimulationBanner() {
       setIsPinModalOpen(false);
       router.push("/owner");
     } else {
-      setPinError(res.message || "Code PIN incorrect.");
+      setPinError(res.message || t("Code PIN incorrect.", "Incorrect PIN code."));
       setPinInput("");
     }
   };
@@ -75,10 +77,10 @@ export function SimulationBanner() {
           </div>
           <div className="text-xs">
             <span className="font-black uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-md mr-2 text-[10px]">
-              Mode Simulation
+              {t("Mode Simulation", "Simulation Mode")}
             </span>
             <span className="font-medium text-amber-50">
-              Vous naviguez actuellement avec la vue restreinte : <b>{roleName}</b>.
+              {t("Vous naviguez actuellement avec la vue restreinte :", "You are currently previewing the restricted view:")} <b>{roleName}</b>.
             </span>
           </div>
         </div>
@@ -90,14 +92,14 @@ export function SimulationBanner() {
             className="px-3.5 py-1.5 rounded-xl bg-white text-slate-900 font-extrabold text-xs flex items-center gap-1.5 shadow-md hover:bg-amber-50 hover:scale-102 transition-all touch-press disabled:opacity-50"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-            <span>Restaurer l'accès Propriétaire</span>
+            <span>{t("Restaurer l'accès Propriétaire", "Restore Owner Access")}</span>
             <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
           </button>
 
           <button
             onClick={() => setIsDismissed(true)}
             className="p-1 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-            title="Masquer ce bandeau temporairement"
+            title={t("Masquer ce bandeau temporairement", "Temporarily hide this banner")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -114,8 +116,8 @@ export function SimulationBanner() {
                   <Crown className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-white text-sm">Restaurer Compte Propriétaire</h3>
-                  <p className="text-[11px] text-slate-400">Accès total au tableau de bord</p>
+                  <h3 className="font-bold text-white text-sm">{t("Restaurer Compte Propriétaire", "Restore Owner Account")}</h3>
+                  <p className="text-[11px] text-slate-400">{t("Accès total au tableau de bord", "Full dashboard access")}</p>
                 </div>
               </div>
               <button
@@ -127,7 +129,10 @@ export function SimulationBanner() {
             </div>
 
             <div className="text-xs text-slate-300">
-              Veuillez saisir votre code PIN Propriétaire / Gérant pour réactiver immédiatement vos privilèges administrateur.
+              {t(
+                "Veuillez saisir votre code PIN Propriétaire / Gérant pour réactiver immédiatement vos privilèges administrateur.",
+                "Please enter your Owner / Manager PIN to immediately restore your administrator privileges."
+              )}
             </div>
 
             {pinError && (
@@ -140,7 +145,7 @@ export function SimulationBanner() {
             <form onSubmit={handleVerifyPinAndRestore} className="space-y-4">
               <div>
                 <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">
-                  Code PIN Propriétaire (4 chiffres)
+                  {t("Code PIN Propriétaire (4 chiffres)", "Owner PIN Code (4 digits)")}
                 </label>
                 <input
                   type="password"
@@ -161,14 +166,14 @@ export function SimulationBanner() {
                   onClick={() => setIsPinModalOpen(false)}
                   className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={pinInput.length < 4 || isRestoring}
                   className="py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-amber-600/30"
                 >
-                  {isRestoring ? "Vérification..." : "Déverrouiller"}
+                  {isRestoring ? t("Vérification...", "Verifying...") : t("Déverrouiller", "Unlock")}
                 </button>
               </div>
             </form>

@@ -6,6 +6,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_STORE_ID } from "@/lib/db/dexie-db";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useSync } from "@/lib/sync/sync-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { PinLockScreen } from "@/components/auth/pin-lock-screen";
 import { printIsolatedDocument } from "@/lib/native/print-service";
 import type { Sale, SaleItem, Customer, HeldOrder } from "@/lib/shared/types";
@@ -42,6 +43,7 @@ import {
 export default function SalesHistoryPage() {
   const { user, tenant, store, stores, isAuthenticated, isLoading, isCashier, isWaiter } = useAuth();
   const { formatMoney, currency } = useSync();
+  const { t, isEn } = useLanguage();
 
   const currentStoreId = store?.id || DEFAULT_STORE_ID;
   const currentTenantId = tenant?.id;
@@ -274,8 +276,8 @@ export default function SalesHistoryPage() {
     const storeName = store?.name || tenant?.name || "Kuettu Global POS";
     const storeLogo = store?.logoUrl || tenant?.logoUrl;
     const cust = customers.find((c) => c.id === sale.customerId);
-    const dateStr = new Date(sale.createdAt).toLocaleDateString("fr-FR");
-    const timeStr = new Date(sale.createdAt).toLocaleTimeString("fr-FR", {
+    const dateStr = new Date(sale.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR");
+    const timeStr = new Date(sale.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", {
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -294,7 +296,7 @@ export default function SalesHistoryPage() {
       sale.paymentSplits && sale.paymentSplits.length > 0
         ? `<div class="divider"></div>
            <div style="font-size: 10px; color: #333;">
-             <b>Détail des règlements :</b>
+             <b>${t("Détail des règlements :", "Payment breakdown:")}</b>
              ${sale.paymentSplits.map((s) => `<div class="flex justify-between"><span>• ${s.method} :</span><span>${formatMoney(s.amount)}</span></div>`).join("")}
            </div>`
         : "";
@@ -307,29 +309,29 @@ export default function SalesHistoryPage() {
         </div>` : ""}
         <div class="font-black text-base uppercase" style="font-size: 16px; letter-spacing: 0.5px;">${storeName}</div>
         ${store?.address ? `<p class="text-xs" style="margin: 2px 0; color: #333;">${store.address}</p>` : ""}
-        ${store?.phone ? `<p class="text-xs" style="margin: 2px 0; color: #333;">Tél : ${store.phone}</p>` : ""}
+        ${store?.phone ? `<p class="text-xs" style="margin: 2px 0; color: #333;">${t("Tél :", "Tel:")} ${store.phone}</p>` : ""}
         ${tenant?.email ? `<p style="font-size: 9px; color: #666; margin: 1px 0;">Email : ${tenant.email}</p>` : ""}
         <div class="divider"></div>
         <div class="badge uppercase" style="font-weight: 800; font-size: 10px; padding: 2px 6px; border: 1px solid #000; display: inline-block; margin-top: 4px;">
-          *** DUPLICATA TICKET DE CAISSE ***
+          ${t("*** DUPLICATA TICKET DE CAISSE ***", "*** DUPLICATE SALES RECEIPT ***")}
         </div>
       </div>
 
       <div class="divider"></div>
       <div style="font-size: 10px; line-height: 1.35;">
-        <div class="flex justify-between"><span>Facture N° :</span><b>${sale.receiptNumber}</b></div>
-        <div class="flex justify-between"><span>Date :</span><span>${dateStr} à ${timeStr}</span></div>
-        ${sale.tableOrLabel ? `<div class="flex justify-between font-bold"><span>Table / Emplacement :</span><span>${sale.tableOrLabel}</span></div>` : ""}
-        ${cust ? `<div class="flex justify-between"><span>Client :</span><b>${cust.name} ${cust.phone ? `(${cust.phone})` : ""}</b></div>` : ""}
-        <div class="flex justify-between font-bold" style="color: #047857; margin-top: 2px;"><span>Statut :</span><span>ACQUITTÉ (DUPLICATA)</span></div>
+        <div class="flex justify-between"><span>${t("Facture N° :", "Receipt #:")}</span><b>${sale.receiptNumber}</b></div>
+        <div class="flex justify-between"><span>${t("Date :", "Date:")}</span><span>${dateStr} ${t("à", "at")} ${timeStr}</span></div>
+        ${sale.tableOrLabel ? `<div class="flex justify-between font-bold"><span>${t("Table / Emplacement :", "Table / Location:")}</span><span>${sale.tableOrLabel}</span></div>` : ""}
+        ${cust ? `<div class="flex justify-between"><span>${t("Client :", "Customer:")}</span><b>${cust.name} ${cust.phone ? `(${cust.phone})` : ""}</b></div>` : ""}
+        <div class="flex justify-between font-bold" style="color: #047857; margin-top: 2px;"><span>${t("Statut :", "Status:")}</span><span>${t("ACQUITTÉ (DUPLICATA)", "PAID (DUPLICATE)")}</span></div>
       </div>
 
       <div class="divider"></div>
       <table>
         <thead>
           <tr>
-            <th>Article</th>
-            <th class="text-right">Total</th>
+            <th>${t("Article", "Item")}</th>
+            <th class="text-right">${t("Total", "Total")}</th>
           </tr>
         </thead>
         <tbody>
@@ -339,12 +341,12 @@ export default function SalesHistoryPage() {
 
       <div class="divider"></div>
       <div style="font-size: 11px;">
-        ${sale.subtotalAmount && sale.subtotalAmount !== sale.totalAmount ? `<div class="flex justify-between"><span>Sous-total Brut :</span><span>${formatMoney(sale.subtotalAmount)}</span></div>` : ""}
-        ${sale.discountAmount && sale.discountAmount > 0 ? `<div class="flex justify-between font-bold"><span>Remise déduite :</span><span>-${formatMoney(sale.discountAmount)}</span></div>` : ""}
+        ${sale.subtotalAmount && sale.subtotalAmount !== sale.totalAmount ? `<div class="flex justify-between"><span>${t("Sous-total Brut :", "Gross Subtotal:")}</span><span>${formatMoney(sale.subtotalAmount)}</span></div>` : ""}
+        ${sale.discountAmount && sale.discountAmount > 0 ? `<div class="flex justify-between font-bold"><span>${t("Remise déduite :", "Discount deducted:")}</span><span>-${formatMoney(sale.discountAmount)}</span></div>` : ""}
         <div class="divider"></div>
-        <div class="flex justify-between font-black text-sm" style="font-size: 14px;"><span>TOTAL NET :</span><span>${formatMoney(sale.totalAmount)}</span></div>
-        <div class="flex justify-between font-bold" style="margin-top: 2px;"><span>Montant Payé (${sale.paymentMethod}) :</span><span>${formatMoney(sale.amountPaid)}</span></div>
-        ${sale.debtAmount > 0 ? `<div class="flex justify-between font-bold" style="color: #b91c1c; margin-top: 2px;"><span>Reste Dû (Dette) :</span><span>${formatMoney(sale.debtAmount)}</span></div>` : ""}
+        <div class="flex justify-between font-black text-sm" style="font-size: 14px;"><span>${t("TOTAL NET :", "NET TOTAL:")}</span><span>${formatMoney(sale.totalAmount)}</span></div>
+        <div class="flex justify-between font-bold" style="margin-top: 2px;"><span>${t("Montant Payé", "Amount Paid")} (${sale.paymentMethod}) :</span><span>${formatMoney(sale.amountPaid)}</span></div>
+        ${sale.debtAmount > 0 ? `<div class="flex justify-between font-bold" style="color: #b91c1c; margin-top: 2px;"><span>${t("Reste Dû (Dette) :", "Balance Due (Debt):")}</span><span>${formatMoney(sale.debtAmount)}</span></div>` : ""}
       </div>
 
       ${splitsHtml}
@@ -352,8 +354,8 @@ export default function SalesHistoryPage() {
       <div class="divider"></div>
       <div class="text-center" style="margin-top: 6px;">
         <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=https%3A%2F%2Fglobalpos.app" alt="QR Code Kuettu Global POS" style="width: 55px; height: 55px; margin: 0 auto 3px auto; display: block;" />
-        <p style="font-size: 8px; color: #555; margin: 0;">Vérification : https://globalpos.app</p>
-        <p style="font-size: 9px; font-weight: bold; margin-top: 3px;">Merci pour votre confiance !</p>
+        <p style="font-size: 8px; color: #555; margin: 0;">${t("Vérification :", "Verification:")} https://globalpos.app</p>
+        <p style="font-size: 9px; font-weight: bold; margin-top: 3px;">${t("Merci pour votre confiance !", "Thank you for your trust!")}</p>
       </div>
     `;
 
@@ -369,12 +371,12 @@ export default function SalesHistoryPage() {
     const storeName = store?.name || tenant?.name || "Kuettu Global POS";
     const storeLogo = store?.logoUrl || tenant?.logoUrl;
     const cust = customers.find((c) => c.id === sale.customerId);
-    const dateStr = new Date(sale.createdAt).toLocaleDateString("fr-FR", {
+    const dateStr = new Date(sale.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR", {
       day: "2-digit",
       month: "long",
       year: "numeric",
     });
-    const timeStr = new Date(sale.createdAt).toLocaleTimeString("fr-FR", {
+    const timeStr = new Date(sale.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", {
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -402,32 +404,32 @@ export default function SalesHistoryPage() {
             ${storeLogo ? `<img src="${storeLogo}" alt="${storeName}" style="max-height: 55px; max-width: 180px; object-fit: contain; margin-bottom: 8px;" />` : ""}
             <h1 style="font-size: 22px; font-weight: 900; margin: 0; text-transform: uppercase; color: #1e3a8a;">${storeName}</h1>
             ${store?.address ? `<p style="margin: 3px 0; font-size: 11px; color: #475569;">📍 ${store.address}</p>` : ""}
-            ${store?.phone ? `<p style="margin: 3px 0; font-size: 11px; color: #475569;">📞 Tél : ${store.phone}</p>` : ""}
+            ${store?.phone ? `<p style="margin: 3px 0; font-size: 11px; color: #475569;">📞 ${t("Tél :", "Tel:")} ${store.phone}</p>` : ""}
             ${tenant?.email ? `<p style="margin: 3px 0; font-size: 11px; color: #475569;">✉️ Email : ${tenant.email}</p>` : ""}
           </div>
           <div style="text-align: right;">
             <div style="background: #eff6ff; color: #1d4ed8; padding: 6px 14px; border-radius: 8px; font-weight: 900; font-size: 14px; display: inline-block; margin-bottom: 6px; border: 1px solid #bfdbfe;">
-              FACTURE N° ${sale.receiptNumber}
+              ${t("FACTURE N°", "INVOICE #")} ${sale.receiptNumber}
             </div>
-            <p style="margin: 2px 0; font-size: 11px; color: #64748b;">Date d'émission : <b>${dateStr} à ${timeStr}</b></p>
-            <p style="margin: 2px 0; font-size: 11px; color: #64748b;">Statut : <b style="color: ${sale.debtAmount > 0 ? '#b91c1c' : '#15803d'};">${sale.debtAmount > 0 ? 'PARTIELLEMENT PAYÉE (DETTE)' : 'RÉGLÉE / ACQUITTÉE'}</b></p>
-            ${sale.tableOrLabel ? `<p style="margin: 2px 0; font-size: 11px; color: #b45309;">Emplacement / Ref : <b>${sale.tableOrLabel}</b></p>` : ""}
+            <p style="margin: 2px 0; font-size: 11px; color: #64748b;">${t("Date d'émission :", "Issue Date:")} <b>${dateStr} ${t("à", "at")} ${timeStr}</b></p>
+            <p style="margin: 2px 0; font-size: 11px; color: #64748b;">${t("Statut :", "Status:")} <b style="color: ${sale.debtAmount > 0 ? '#b91c1c' : '#15803d'};">${sale.debtAmount > 0 ? t("PARTIELLEMENT PAYÉE (DETTE)", "PARTIALLY PAID (DEBT)") : t("RÉGLÉE / ACQUITTÉE", "PAID / SETTLED")}</b></p>
+            ${sale.tableOrLabel ? `<p style="margin: 2px 0; font-size: 11px; color: #b45309;">${t("Emplacement / Ref :", "Location / Ref:")} <b>${sale.tableOrLabel}</b></p>` : ""}
           </div>
         </div>
 
         <!-- Client & Facturation Info Box -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 20px;">
           <div>
-            <span style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px;">Facturé à :</span>
-            <div style="font-size: 14px; font-weight: bold; color: #0f172a; margin-top: 4px;">${cust?.name || "Client Comptant (Passager)"}</div>
-            ${cust?.phone ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">Tél : ${cust.phone}</div>` : ""}
-            ${cust?.address ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">Adresse : ${cust.address}</div>` : ""}
+            <span style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px;">${t("Facturé à :", "Billed to:")}</span>
+            <div style="font-size: 14px; font-weight: bold; color: #0f172a; margin-top: 4px;">${cust?.name || t("Client Comptant (Passager)", "Walk-in Cash Customer")}</div>
+            ${cust?.phone ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">${t("Tél :", "Tel:")} ${cust.phone}</div>` : ""}
+            ${cust?.address ? `<div style="font-size: 11px; color: #475569; margin-top: 2px;">${t("Adresse :", "Address:")} ${cust.address}</div>` : ""}
           </div>
           <div>
-            <span style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px;">Modalités & Caisse :</span>
-            <div style="font-size: 11px; color: #334155; margin-top: 4px;">Mode de règlement : <b>${sale.paymentMethod}</b></div>
-            <div style="font-size: 11px; color: #334155; margin-top: 2px;">Vendeur / Caissier : <b>${user?.name || "Caisse Principale"}</b></div>
-            ${sale.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 2px;">Note : ${sale.notes}</div>` : ""}
+            <span style="font-size: 10px; font-weight: bold; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px;">${t("Modalités & Caisse :", "Terms & Register:")}</span>
+            <div style="font-size: 11px; color: #334155; margin-top: 4px;">${t("Mode de règlement :", "Payment method:")} <b>${sale.paymentMethod}</b></div>
+            <div style="font-size: 11px; color: #334155; margin-top: 2px;">${t("Vendeur / Caissier :", "Seller / Cashier:")} <b>${user?.name || t("Caisse Principale", "Main Register")}</b></div>
+            ${sale.notes ? `<div style="font-size: 10px; color: #64748b; margin-top: 2px;">${t("Note :", "Note:")} ${sale.notes}</div>` : ""}
           </div>
         </div>
 
@@ -436,10 +438,10 @@ export default function SalesHistoryPage() {
           <thead>
             <tr style="background: #1e3a8a; color: #ffffff; text-align: left;">
               <th style="padding: 10px 8px; width: 40px; text-align: center; border-top-left-radius: 6px;">#</th>
-              <th style="padding: 10px 8px;">Désignation de l'article</th>
-              <th style="padding: 10px 8px; width: 80px; text-align: center;">Qté</th>
-              <th style="padding: 10px 8px; width: 110px; text-align: right;">Prix Unitaire</th>
-              <th style="padding: 10px 8px; width: 120px; text-align: right; border-top-right-radius: 6px;">Montant Total</th>
+              <th style="padding: 10px 8px;">${t("Désignation de l'article", "Item Description")}</th>
+              <th style="padding: 10px 8px; width: 80px; text-align: center;">${t("Qté", "Qty")}</th>
+              <th style="padding: 10px 8px; width: 110px; text-align: right;">${t("Prix Unitaire", "Unit Price")}</th>
+              <th style="padding: 10px 8px; width: 120px; text-align: right; border-top-right-radius: 6px;">${t("Montant Total", "Total Amount")}</th>
             </tr>
           </thead>
           <tbody>
@@ -452,25 +454,25 @@ export default function SalesHistoryPage() {
           <div style="width: 300px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; font-size: 12px;">
             ${sale.subtotalAmount && sale.subtotalAmount !== sale.totalAmount ? `
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px; color: #475569;">
-                <span>Sous-total Brut :</span>
+                <span>${t("Sous-total Brut :", "Gross Subtotal:")}</span>
                 <span>${formatMoney(sale.subtotalAmount)}</span>
               </div>` : ""}
             ${sale.discountAmount && sale.discountAmount > 0 ? `
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px; color: #15803d; font-weight: bold;">
-                <span>Remise déduite :</span>
+                <span>${t("Remise déduite :", "Discount deducted:")}</span>
                 <span>-${formatMoney(sale.discountAmount)}</span>
               </div>` : ""}
             <div style="display: flex; justify-content: space-between; margin-top: 6px; padding-top: 6px; border-top: 2px solid #cbd5e1; font-size: 15px; font-weight: 900; color: #1e3a8a;">
-              <span>TOTAL NET :</span>
+              <span>${t("TOTAL NET :", "NET TOTAL:")}</span>
               <span>${formatMoney(sale.totalAmount)}</span>
             </div>
             <div style="display: flex; justify-content: space-between; margin-top: 6px; font-weight: bold; color: #047857;">
-              <span>Montant Payé (${sale.paymentMethod}) :</span>
+              <span>${t("Montant Payé", "Amount Paid")} (${sale.paymentMethod}) :</span>
               <span>${formatMoney(sale.amountPaid)}</span>
             </div>
             ${sale.debtAmount > 0 ? `
               <div style="display: flex; justify-content: space-between; margin-top: 6px; padding-top: 4px; border-top: 1px solid #fecdd3; font-weight: 900; color: #b91c1c;">
-                <span>Reste en Dette :</span>
+                <span>${t("Reste en Dette :", "Balance Due (Debt):")}</span>
                 <span>${formatMoney(sale.debtAmount)}</span>
               </div>` : ""}
           </div>
@@ -479,11 +481,11 @@ export default function SalesHistoryPage() {
         <!-- Signatures & Official Validation Stamp -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 30px; padding-top: 20px; border-top: 1px dashed #cbd5e1;">
           <div style="text-align: center; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; height: 100px; display: flex; flex-direction: column; justify-content: space-between;">
-            <span style="font-size: 11px; font-weight: bold; color: #64748b;">Signature & Cachet Client</span>
+            <span style="font-size: 11px; font-weight: bold; color: #64748b;">${t("Signature & Cachet Client", "Customer Signature & Stamp")}</span>
             <div style="border-bottom: 1px dashed #cbd5e1; width: 60%; margin: 0 auto;"></div>
           </div>
           <div style="text-align: center; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; height: 100px; display: flex; flex-direction: column; justify-content: space-between;">
-            <span style="font-size: 11px; font-weight: bold; color: #64748b;">Signature & Cachet Caisse / Direction</span>
+            <span style="font-size: 11px; font-weight: bold; color: #64748b;">${t("Signature & Cachet Caisse / Direction", "Cashier / Management Signature & Stamp")}</span>
             <div style="border-bottom: 1px dashed #cbd5e1; width: 60%; margin: 0 auto;"></div>
           </div>
         </div>
@@ -491,13 +493,13 @@ export default function SalesHistoryPage() {
         <!-- Footer with QR Code & Platform Verification -->
         <div style="border-top: 2px solid #e2e8f0; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #64748b;">
           <div>
-            <p style="margin: 0; font-weight: bold; color: #0f172a;">Facture générée numériquement par Kuettu Global POS</p>
-            <p style="margin: 2px 0;">Vérification d'authenticité et gestion : <a href="https://globalpos.app" target="_blank" style="color: #2563eb; text-decoration: none;">https://globalpos.app</a></p>
-            <p style="margin: 2px 0;">Merci pour votre confiance !</p>
+            <p style="margin: 0; font-weight: bold; color: #0f172a;">${t("Facture générée numériquement par Kuettu Global POS", "Invoice digitally generated by Kuettu Global POS")}</p>
+            <p style="margin: 2px 0;">${t("Vérification d'authenticité et gestion :", "Authenticity verification & management:")} <a href="https://globalpos.app" target="_blank" style="color: #2563eb; text-decoration: none;">https://globalpos.app</a></p>
+            <p style="margin: 2px 0;">${t("Merci pour votre confiance !", "Thank you for your trust!")}</p>
           </div>
           <div style="text-align: center;">
             <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=https%3A%2F%2Fglobalpos.app" alt="QR Code Kuettu Global POS" style="width: 60px; height: 60px; display: block; margin: 0 auto 2px auto;" />
-            <span style="font-size: 8px; color: #94a3b8;">Scanner pour vérifier</span>
+            <span style="font-size: 8px; color: #94a3b8;">${t("Scanner pour vérifier", "Scan to verify")}</span>
           </div>
         </div>
       </div>
@@ -513,10 +515,10 @@ export default function SalesHistoryPage() {
   // WhatsApp helper
   const getWhatsAppShareUrl = (sale: Sale, items: SaleItem[], cust?: Customer | null) => {
     const storeName = store?.name || tenant?.name || "Kuettu Global POS";
-    let text = `🧾 *${storeName.toUpperCase()} - FACTURE N° ${sale.receiptNumber}*\n`;
-    text += `📅 Date : ${new Date(sale.createdAt).toLocaleDateString("fr-FR")} à ${new Date(sale.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}\n`;
-    if (sale.tableOrLabel) text += `📍 Table / Ref : ${sale.tableOrLabel}\n`;
-    if (cust) text += `👤 Client : ${cust.name}\n`;
+    let text = `🧾 *${storeName.toUpperCase()} - ${t("FACTURE N°", "INVOICE #")} ${sale.receiptNumber}*\n`;
+    text += `📅 ${t("Date :", "Date:")} ${new Date(sale.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR")} ${t("à", "at")} ${new Date(sale.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", { hour: "2-digit", minute: "2-digit" })}\n`;
+    if (sale.tableOrLabel) text += `📍 ${t("Table / Ref :", "Table / Ref:")} ${sale.tableOrLabel}\n`;
+    if (cust) text += `👤 ${t("Client :", "Customer:")} ${cust.name}\n`;
     text += `--------------------------------\n`;
 
     items.forEach((it) => {
@@ -524,12 +526,12 @@ export default function SalesHistoryPage() {
     });
 
     text += `--------------------------------\n`;
-    text += `*TOTAL NET : ${formatMoney(sale.totalAmount)}*\n`;
-    text += `Montant Payé : ${formatMoney(sale.amountPaid)}\n`;
+    text += `*${t("TOTAL NET :", "NET TOTAL:")} ${formatMoney(sale.totalAmount)}*\n`;
+    text += `${t("Montant Payé :", "Amount Paid:")} ${formatMoney(sale.amountPaid)}\n`;
     if (sale.debtAmount > 0) {
-      text += `⚠️ *Reste en Dette : ${formatMoney(sale.debtAmount)}*\n`;
+      text += `⚠️ *${t("Reste en Dette :", "Balance Due:")} ${formatMoney(sale.debtAmount)}*\n`;
     }
-    text += `\n_Merci pour votre confiance !_`;
+    text += `\n_${t("Merci pour votre confiance !", "Thank you for your trust!")}_`;
 
     const phone = cust?.phone?.replace(/\D/g, "") || "";
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
@@ -539,8 +541,8 @@ export default function SalesHistoryPage() {
   const handlePrintHeldOrder = async (order: HeldOrder) => {
     const storeName = store?.name || tenant?.name || "Kuettu Global POS";
     const storeLogo = store?.logoUrl || tenant?.logoUrl;
-    const dateStr = new Date(order.createdAt).toLocaleDateString("fr-FR");
-    const timeStr = new Date(order.createdAt).toLocaleTimeString("fr-FR", {
+    const dateStr = new Date(order.createdAt).toLocaleDateString(isEn ? "en-US" : "fr-FR");
+    const timeStr = new Date(order.createdAt).toLocaleTimeString(isEn ? "en-US" : "fr-FR", {
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -563,11 +565,11 @@ export default function SalesHistoryPage() {
         </div>` : ""}
         <h2 style="font-size: 14px; font-weight: 900; margin: 0; text-transform: uppercase;">${storeName}</h2>
         <div style="display: inline-block; background: #f3e8ff; color: #6b21a8; font-weight: 900; font-size: 11px; padding: 2px 8px; border-radius: 6px; margin: 4px 0;">
-          FACTURE PROFORMA / ADDITION
+          ${t("FACTURE PROFORMA / ADDITION", "PROFORMA INVOICE / BILL")}
         </div>
-        <p style="font-size: 10px; color: #666; margin: 2px 0;">Emplacement : <b>${order.label}</b></p>
-        ${order.serverName ? `<p style="font-size: 10px; color: #666; margin: 2px 0;">Serveur : <b>${order.serverName}</b></p>` : ""}
-        <p style="font-size: 10px; color: #666; margin: 2px 0;">Date : ${dateStr} à ${timeStr}</p>
+        <p style="font-size: 10px; color: #666; margin: 2px 0;">${t("Emplacement :", "Location:")} <b>${order.label}</b></p>
+        ${order.serverName ? `<p style="font-size: 10px; color: #666; margin: 2px 0;">${t("Serveur :", "Server:")} <b>${order.serverName}</b></p>` : ""}
+        <p style="font-size: 10px; color: #666; margin: 2px 0;">${t("Date :", "Date:")} ${dateStr} ${t("à", "at")} ${timeStr}</p>
       </div>
 
       <div class="divider"></div>
@@ -575,8 +577,8 @@ export default function SalesHistoryPage() {
       <table>
         <thead>
           <tr>
-            <th class="text-left">Article</th>
-            <th class="text-right">Total</th>
+            <th class="text-left">${t("Article", "Item")}</th>
+            <th class="text-right">${t("Total", "Total")}</th>
           </tr>
         </thead>
         <tbody>
@@ -587,15 +589,15 @@ export default function SalesHistoryPage() {
       <div class="divider"></div>
 
       <div class="flex justify-between" style="font-size: 13px; font-weight: 900;">
-        <span>TOTAL À RÉGLER :</span>
+        <span>${t("TOTAL À RÉGLER :", "TOTAL DUE:")}</span>
         <span>${formatMoney(order.totalAmount)}</span>
       </div>
 
       <div class="divider"></div>
 
       <div class="text-center" style="font-size: 9px; color: #777;">
-        <p style="margin: 2px 0; font-weight: bold;">*** MERCI DE VOTRE VISITE ***</p>
-        <p style="margin: 2px 0;">Veuillez présenter cette facture à la caisse pour le règlement.</p>
+        <p style="margin: 2px 0; font-weight: bold;">${t("*** MERCI DE VOTRE VISITE ***", "*** THANK YOU FOR YOUR VISIT ***")}</p>
+        <p style="margin: 2px 0;">${t("Veuillez présenter cette facture à la caisse pour le règlement.", "Please present this bill at the register for payment.")}</p>
       </div>
     `;
 
@@ -611,14 +613,14 @@ export default function SalesHistoryPage() {
       <div className="flex-1 flex items-center justify-center p-8 bg-slate-50">
         <div className="text-center text-slate-400">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Chargement du journal des ventes...</p>
+          <p className="text-xs">{t("Chargement du journal des ventes...", "Loading sales journal...")}</p>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Accès Réservé au Gérant" />;
+    return <PinLockScreen title={t("Accès Réservé au Gérant", "Manager Access Only")} />;
   }
 
   if (isWaiter) {
@@ -628,15 +630,15 @@ export default function SalesHistoryPage() {
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Accès Restreint</h3>
+          <h3 className="text-base font-bold text-slate-900">{t("Accès Restreint", "Restricted Access")}</h3>
           <p className="text-xs text-slate-500">
-            Le journal et l'historique des ventes sont réservés aux caissiers et gérants.
+            {t("Le journal et l'historique des ventes sont réservés aux caissiers et gérants.", "The sales journal and history are reserved for cashiers and managers.")}
           </p>
           <Link
             href="/pos"
             className="inline-block py-2.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all"
           >
-            Retourner à la Caisse
+            {t("Retourner à la Caisse", "Return to Register")}
           </Link>
         </div>
       </div>
@@ -650,13 +652,13 @@ export default function SalesHistoryPage() {
         <div>
           <div className="flex items-center gap-2 text-blue-600 text-xs font-bold mb-1">
             <Receipt className="w-4 h-4" />
-            <span>Gestion Commerciale & Supervision Gérant</span>
+            <span>{t("Gestion Commerciale & Supervision Gérant", "Commercial Management & Manager Supervision")}</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-            Journal & Historique des Ventes
+            {t("Journal & Historique des Ventes", "Sales Journal & History")}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Suivi en temps réel des encaissements, dettes accordées et paiements partiels.
+            {t("Suivi en temps réel des encaissements, dettes accordées et paiements partiels.", "Real-time tracking of collections, granted credits, and partial payments.")}
           </p>
         </div>
       </div>
@@ -666,52 +668,52 @@ export default function SalesHistoryPage() {
         {/* Total Volume */}
         <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-2xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-            Chiffre d'Affaires ({filteredSales.length} ventes)
+            {t("Chiffre d'Affaires", "Revenue")} ({filteredSales.length} {t("ventes", "sales")})
           </span>
           <div className="text-lg sm:text-2xl font-black text-slate-900">
             {formatMoney(totalVolume)}
           </div>
           <div className="text-[11px] text-blue-600 font-semibold mt-1">
-            Panier Moyen : {formatMoney(averageBasket)}
+            {t("Panier Moyen :", "Average Basket:")} {formatMoney(averageBasket)}
           </div>
         </div>
 
         {/* Collected */}
         <div className="bg-emerald-50/70 p-4 rounded-3xl border border-emerald-200/80 shadow-2xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block mb-1">
-            Total Encaissé (Cash / Mobile)
+            {t("Total Encaissé (Cash / Mobile)", "Total Collected (Cash / Mobile)")}
           </span>
           <div className="text-lg sm:text-2xl font-black text-emerald-700">
             {formatMoney(totalCollected)}
           </div>
           <div className="text-[11px] text-emerald-800 font-semibold mt-1">
-            Taux d'encaissement : {totalVolume > 0 ? Math.round((totalCollected / totalVolume) * 100) : 100}%
+            {t("Taux d'encaissement :", "Collection rate:")} {totalVolume > 0 ? Math.round((totalCollected / totalVolume) * 100) : 100}%
           </div>
         </div>
 
         {/* Debts */}
         <div className="bg-rose-50/70 p-4 rounded-3xl border border-rose-200/80 shadow-2xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800 block mb-1">
-            Ventes à Crédit / Dettes
+            {t("Ventes à Crédit / Dettes", "Credit Sales / Debts")}
           </span>
           <div className="text-lg sm:text-2xl font-black text-rose-700">
             {formatMoney(totalDebts)}
           </div>
           <div className="text-[11px] text-rose-800 font-semibold mt-1">
-            Créances à recouvrer
+            {t("Créances à recouvrer", "Receivables to collect")}
           </div>
         </div>
 
         {/* Fully Paid Ratio */}
         <div className="bg-indigo-50/70 p-4 rounded-3xl border border-indigo-200/80 shadow-2xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-800 block mb-1">
-            Statut des Transactions
+            {t("Statut des Transactions", "Transaction Status")}
           </span>
           <div className="text-lg sm:text-2xl font-black text-indigo-900">
             {filteredSales.filter((s) => s.debtAmount === 0).length} / {filteredSales.length}
           </div>
           <div className="text-[11px] text-indigo-700 font-semibold mt-1">
-            Factures 100% Soldées
+            {t("Factures 100% Soldées", "100% Settled Invoices")}
           </div>
         </div>
       </div>
@@ -723,11 +725,11 @@ export default function SalesHistoryPage() {
           {/* Time Tabs */}
           <div className="grid grid-cols-5 gap-1 p-1 bg-slate-100 rounded-2xl text-xs font-bold max-w-md">
             {[
-              { id: "TODAY", label: "Jour" },
-              { id: "WEEK", label: "Semaine" },
-              { id: "MONTH", label: "Mois" },
-              { id: "YEAR", label: "Année" },
-              { id: "ALL", label: "Tout" },
+              { id: "TODAY", label: t("Jour", "Day") },
+              { id: "WEEK", label: t("Semaine", "Week") },
+              { id: "MONTH", label: t("Mois", "Month") },
+              { id: "YEAR", label: t("Année", "Year") },
+              { id: "ALL", label: t("Tout", "All") },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -749,7 +751,7 @@ export default function SalesHistoryPage() {
           {/* Optional Specific Date Picker (when Jour is selected) */}
           {timeFilter === "TODAY" && (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-medium">Date précise :</span>
+              <span className="text-xs text-slate-500 font-medium">{t("Date précise :", "Specific date:")}</span>
               <input
                 type="date"
                 value={customDate || todayStr}
@@ -767,7 +769,7 @@ export default function SalesHistoryPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Rechercher reçu, client, table..."
+              placeholder={t("Rechercher reçu, client, table...", "Search receipt, customer, table...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2 bg-slate-50 rounded-xl text-xs border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -781,11 +783,11 @@ export default function SalesHistoryPage() {
               onChange={(e) => setStatusFilter(e.target.value as any)}
               className="w-full p-2 bg-slate-50 rounded-xl text-xs font-bold border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="ALL">📋 Toutes les transactions ({filteredSales.length + (statusFilter === "ALL" ? filteredHeldOrders.length : 0)})</option>
-              <option value="PENDING">🟣 Factures en Attente / Additions ({heldOrders.length})</option>
-              <option value="PAID">🟢 Totalement Payée (Soldée)</option>
-              <option value="PARTIAL">🟡 Paiement Partiel (Acompte + Dette)</option>
-              <option value="UNPAID">🔴 Non Payée (100% Crédit)</option>
+              <option value="ALL">📋 {t("Toutes les transactions", "All transactions")} ({filteredSales.length + (statusFilter === "ALL" ? filteredHeldOrders.length : 0)})</option>
+              <option value="PENDING">🟣 {t("Factures en Attente / Additions", "Pending Invoices / Bills")} ({heldOrders.length})</option>
+              <option value="PAID">🟢 {t("Totalement Payée (Soldée)", "Fully Paid (Settled)")}</option>
+              <option value="PARTIAL">🟡 {t("Paiement Partiel (Acompte + Dette)", "Partial Payment (Deposit + Debt)")}</option>
+              <option value="UNPAID">🔴 {t("Non Payée (100% Crédit)", "Unpaid (100% Credit)")}</option>
             </select>
           </div>
 
@@ -796,8 +798,8 @@ export default function SalesHistoryPage() {
               onChange={(e) => setMethodFilter(e.target.value)}
               className="w-full p-2 bg-slate-50 rounded-xl text-xs font-bold border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="ALL">💳 Tous les modes de règlement</option>
-              <option value="CASH">💵 Espèces (Cash)</option>
+              <option value="ALL">💳 {t("Tous les modes de règlement", "All payment methods")}</option>
+              <option value="CASH">💵 {t("Espèces (Cash)", "Cash")}</option>
               <option value="MPESA">📱 M-Pesa</option>
               <option value="AIRTEL_MONEY">🔴 Airtel Money</option>
               <option value="ORANGE_MONEY">🍊 Orange Money</option>
@@ -805,15 +807,19 @@ export default function SalesHistoryPage() {
               <option value="ILLICOCASH">🏦 IlliCo Cash</option>
               <option value="EQUITY_BCDC">🏛️ Equity BCDC</option>
               <option value="PEPELE_MOBILE">📲 Pepele Mobile</option>
-              <option value="CARD">💳 Carte Bancaire</option>
-              <option value="CREDIT">📖 Dette (Crédit)</option>
-              <option value="SPLIT">🥞 Multi-Paiements (Fractionné)</option>
+              <option value="CARD">💳 {t("Carte Bancaire", "Bank Card")}</option>
+              <option value="CREDIT">📖 {t("Dette (Crédit)", "Debt (Credit)")}</option>
+              <option value="SPLIT">🥞 {t("Multi-Paiements (Fractionné)", "Multi-Payment (Split)")}</option>
             </select>
           </div>
 
           {/* Quick Result Counter */}
           <div className="flex items-center justify-end text-xs text-slate-500 font-medium pr-2">
-            <span>{filteredSales.length} transaction{filteredSales.length > 1 ? "s" : ""} trouvée{filteredSales.length > 1 ? "s" : ""}</span>
+            <span>
+              {isEn
+                ? `${filteredSales.length} transaction${filteredSales.length > 1 ? "s" : ""} found`
+                : `${filteredSales.length} transaction${filteredSales.length > 1 ? "s" : ""} trouvée${filteredSales.length > 1 ? "s" : ""}`}
+            </span>
           </div>
         </div>
       </div>
@@ -823,9 +829,9 @@ export default function SalesHistoryPage() {
         {filteredSales.length === 0 && filteredHeldOrders.length === 0 ? (
           <div className="p-12 text-center text-slate-400 space-y-2">
             <Receipt className="w-12 h-12 stroke-1 text-slate-300 mx-auto" />
-            <h3 className="text-sm font-bold text-slate-700">Aucune vente ou facture enregistrée pour cette sélection</h3>
+            <h3 className="text-sm font-bold text-slate-700">{t("Aucune vente ou facture enregistrée pour cette sélection", "No sales or invoices recorded for this selection")}</h3>
             <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              Modifiez la période ou les filtres de statut de paiement pour afficher les transactions.
+              {t("Modifiez la période ou les filtres de statut de paiement pour afficher les transactions.", "Change the period or payment status filters to display transactions.")}
             </p>
           </div>
         ) : (

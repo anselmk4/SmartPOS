@@ -8,6 +8,8 @@ import { BUSINESS_ACTIVITIES } from "@/lib/constants/business-activities";
 import { getPlanPriceInfo } from "@/lib/constants/plans";
 import { PLAN_CONFIGS, type SubscriptionPlan } from "@/lib/shared/types";
 import { CaptchaChallenge, type CaptchaValidationState } from "@/components/auth/captcha-challenge";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { LanguageToggle } from "@/components/shared/language-toggle";
 import {
   Store,
   CheckCircle2,
@@ -34,6 +36,7 @@ function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { registerMerchant, user, tenant, store, logout } = useAuth();
+  const { t } = useLanguage();
 
   // Wizard Step: 1, 2, 3, 4
   const [currentStep, setCurrentStep] = useState(1);
@@ -48,21 +51,24 @@ function RegisterForm() {
           </div>
 
           <h2 className="text-xl font-black text-slate-900">
-            Session de Commerce Active
+            {t("Session de Commerce Active", "Active Store Session")}
           </h2>
 
           <p className="text-xs text-slate-600 leading-relaxed">
-            Une session est déjà ouverte sur ce terminal pour le commerce :<br />
+            {t("Une session est déjà ouverte sur ce terminal pour le commerce :", "A session is already active on this terminal for store:")}<br />
             <b className="text-slate-900 text-sm font-extrabold">{store?.name || tenant?.name}</b>
           </p>
 
           <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200/80 text-amber-800 text-xs text-left space-y-1">
             <div className="font-bold flex items-center gap-1.5">
               <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-              <span>Création de boutique verrouillée</span>
+              <span>{t("Création de boutique verrouillée", "Store creation locked")}</span>
             </div>
             <p className="text-[11px] text-amber-700">
-              Pour éviter les conflits de données hors-ligne, vous ne pouvez pas créer une autre boutique alors qu'une session est active. Veuillez d'abord fermer la session actuelle.
+              {t(
+                "Pour éviter les conflits de données hors-ligne, vous ne pouvez pas créer une autre boutique alors qu'une session est active. Veuillez d'abord fermer la session actuelle.",
+                "To prevent offline data conflicts, you cannot create another store while a session is active. Please sign out of the current session first."
+              )}
             </p>
           </div>
 
@@ -71,7 +77,7 @@ function RegisterForm() {
               href="/pos"
               className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/25 flex items-center justify-center gap-2 transition-all touch-press"
             >
-              <span>Accéder à la Caisse de {store?.name || tenant?.name}</span>
+              <span>{t("Accéder à la Caisse de", "Open POS for")} {store?.name || tenant?.name}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
 
@@ -83,7 +89,7 @@ function RegisterForm() {
               }}
               className="w-full py-2.5 rounded-2xl border border-slate-200 hover:bg-rose-50 text-slate-700 hover:text-rose-700 font-bold text-xs transition-colors"
             >
-              Fermer la session actuelle (Déconnexion)
+              {t("Fermer la session actuelle (Déconnexion)", "Close current session (Sign out)")}
             </button>
           </div>
         </div>
@@ -176,11 +182,11 @@ function RegisterForm() {
 
     if (currentStep === 1) {
       if (!storeName.trim()) {
-        setErrorMsg("Veuillez saisir le nom de votre boutique");
+        setErrorMsg(t("Veuillez saisir le nom de votre boutique", "Please enter your store name"));
         return;
       }
       if (businessActivityId === "other_activity" && !customActivity.trim()) {
-        setErrorMsg("Veuillez préciser la nature de votre activité");
+        setErrorMsg(t("Veuillez préciser la nature de votre activité", "Please specify your business activity"));
         return;
       }
       setCurrentStep(2);
@@ -188,16 +194,16 @@ function RegisterForm() {
       setCurrentStep(3);
     } else if (currentStep === 3) {
       if (!ownerName.trim()) {
-        setErrorMsg("Veuillez renseigner le nom du gérant ou propriétaire");
+        setErrorMsg(t("Veuillez renseigner le nom du gérant ou propriétaire", "Please enter the owner or manager name"));
         return;
       }
       const cleanDigits = phone.replace(/\D/g, "");
       if (cleanDigits.length < 6) {
-        setErrorMsg("Veuillez saisir un numéro de téléphone valide");
+        setErrorMsg(t("Veuillez saisir un numéro de téléphone valide", "Please enter a valid phone number"));
         return;
       }
       if (!email.trim() || !email.includes("@")) {
-        setErrorMsg("Veuillez renseigner une adresse email valide pour recevoir votre code de validation");
+        setErrorMsg(t("Veuillez renseigner une adresse email valide pour recevoir votre code de validation", "Please enter a valid email address to receive your verification code"));
         return;
       }
       setCurrentStep(4);
@@ -221,17 +227,17 @@ function RegisterForm() {
     }
 
     if (!pinCode || pinCode.trim().length < 4) {
-      setErrorMsg("Veuillez saisir un code PIN secret à 4 chiffres (ex: 1234)");
+      setErrorMsg(t("Veuillez saisir un code PIN secret à 4 chiffres (ex: 1234)", "Please enter a 4-digit secret PIN code (e.g. 1234)"));
       return;
     }
 
     if (!captchaState.isValid) {
-      setErrorMsg("Veuillez résoudre le calcul de sécurité anti-robot pour valider la création de votre boutique.");
+      setErrorMsg(t("Veuillez résoudre le calcul de sécurité anti-robot pour valider la création de votre boutique.", "Please solve the anti-bot security check to complete store creation."));
       return;
     }
 
     if (!acceptedTerms) {
-      setErrorMsg("Veuillez accepter les Conditions d'Utilisation et la Politique de Confidentialité pour continuer.");
+      setErrorMsg(t("Veuillez accepter les Conditions d'Utilisation et la Politique de Confidentialité pour continuer.", "Please accept the Terms of Service and Privacy Policy to continue."));
       return;
     }
 
@@ -286,15 +292,18 @@ function RegisterForm() {
   };
 
   const stepTitles = [
-    { num: 1, title: "Commerce", desc: "Nom & Activité" },
-    { num: 2, title: "Localisation", desc: "Pays & Adresse" },
-    { num: 3, title: "Contacts", desc: "Gérant & WhatsApp" },
-    { num: 4, title: "Sécurité", desc: "Code PIN & Forfait" },
+    { num: 1, title: t("Commerce", "Store"), desc: t("Nom & Activité", "Name & Industry") },
+    { num: 2, title: t("Localisation", "Location"), desc: t("Pays & Adresse", "Country & Address") },
+    { num: 3, title: t("Contacts", "Contacts"), desc: t("Gérant & WhatsApp", "Owner & WhatsApp") },
+    { num: 4, title: t("Sécurité", "Security"), desc: t("Code PIN & Forfait", "PIN & Plan") },
   ];
 
   return (
     <div className="min-h-[calc(100vh-61px)] flex flex-col items-center justify-center p-4 bg-gradient-to-b from-slate-50 to-slate-100">
       <div className="w-full max-w-xl bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xl my-4">
+        <div className="flex justify-end mb-2">
+          <LanguageToggle compact />
+        </div>
         {/* Header */}
         <div className="text-center mb-6">
           <div className="flex justify-center mb-3">
@@ -305,10 +314,10 @@ function RegisterForm() {
             />
           </div>
           <h2 className="text-2xl font-black text-slate-900">
-            Créer votre Commerce
+            {t("Créer votre Commerce", "Create Your Store")}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Configuration rapide en 4 étapes • 100% Hors-ligne & Cloud
+            {t("Configuration rapide en 4 étapes • 100% Hors-ligne & Cloud", "Quick 4-step setup • 100% Offline & Cloud")}
           </p>
         </div>
 
@@ -379,21 +388,21 @@ function RegisterForm() {
               <div className="p-3 bg-blue-50/50 rounded-2xl border border-blue-100/80 mb-2">
                 <span className="text-[11px] font-bold text-blue-800 flex items-center gap-1.5">
                   <Store className="w-4 h-4 text-blue-600" />
-                  <span>Étape 1 sur 4 : Identité de votre Commerce</span>
+                  <span>{t("Étape 1 sur 4 : Identité de votre Commerce", "Step 1 of 4: Store Identity")}</span>
                 </span>
               </div>
 
               {/* Field 1: Nom du Commerce */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                  Nom de votre Commerce / Établissement *
+                  {t("Nom de votre Commerce / Établissement *", "Store / Business Name *")}
                 </label>
                 <div className="relative">
                   <Store className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
-                    placeholder="ex: GENESIS SHOP, Ets Victoire..."
+                    placeholder={t("ex: GENESIS SHOP, Ets Victoire...", "e.g. GENESIS SHOP, Victory Store...")}
                     value={storeName}
                     onChange={(e) => setStoreName(e.target.value)}
                     className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
@@ -404,7 +413,7 @@ function RegisterForm() {
               {/* Field 2: Type d'Activité */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                  Type d'Activité Commerciale *
+                  {t("Type d'Activité Commerciale *", "Business Industry *")}
                 </label>
                 <div className="relative">
                   <Briefcase className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -426,7 +435,7 @@ function RegisterForm() {
                   <div className="mt-2.5 animate-in fade-in">
                     <input
                       type="text"
-                      placeholder="Précisez votre activité (ex: Salon de thé, Animalerie...)"
+                      placeholder={t("Précisez votre activité (ex: Salon de thé, Animalerie...)", "Specify your business (e.g. Tea House, Pet Shop...)")}
                       value={customActivity}
                       onChange={(e) => setCustomActivity(e.target.value)}
                       className="w-full px-4 py-2.5 bg-blue-50/50 border border-blue-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -443,14 +452,14 @@ function RegisterForm() {
               <div className="p-3 bg-blue-50/50 rounded-2xl border border-blue-100/80 mb-2">
                 <span className="text-[11px] font-bold text-blue-800 flex items-center gap-1.5">
                   <Globe className="w-4 h-4 text-blue-600" />
-                  <span>Étape 2 sur 4 : Localisation & Devise Principale</span>
+                  <span>{t("Étape 2 sur 4 : Localisation & Devise Principale", "Step 2 of 4: Location & Primary Currency")}</span>
                 </span>
               </div>
 
               {/* Field 1: Pays & Devise */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                  Pays & Monnaie d'Encaissement *
+                  {t("Pays & Monnaie d'Encaissement *", "Country & Checkout Currency *")}
                 </label>
                 <div className="relative">
                   <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -472,20 +481,20 @@ function RegisterForm() {
               {/* Field 2: Adresse Physique */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                  Adresse Physique / Ville & Commune
+                  {t("Adresse Physique / Ville & Commune", "Physical Address / City")}
                 </label>
                 <div className="relative">
                   <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="ex: Avenue du Commerce n°14, Gombe, Kinshasa"
+                    placeholder={t("ex: Avenue du Commerce n°14, Gombe, Kinshasa", "e.g. 14 Commerce Ave, Gombe, Kinshasa")}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
                   />
                 </div>
                 <span className="text-[10px] text-slate-400 mt-1 block">
-                  Cette adresse figurera sur l'en-tête de vos tickets et factures imprimées.
+                  {t("Cette adresse figurera sur l'en-tête de vos tickets et factures imprimées.", "This address will appear on the header of your printed receipts and invoices.")}
                 </span>
               </div>
             </div>
@@ -497,21 +506,21 @@ function RegisterForm() {
               <div className="p-3 bg-blue-50/50 rounded-2xl border border-blue-100/80 mb-2">
                 <span className="text-[11px] font-bold text-blue-800 flex items-center gap-1.5">
                   <User className="w-4 h-4 text-blue-600" />
-                  <span>Étape 3 sur 4 : Propriétaire & Coordonnées</span>
+                  <span>{t("Étape 3 sur 4 : Propriétaire & Coordonnées", "Step 3 of 4: Owner & Contact Details")}</span>
                 </span>
               </div>
 
               {/* Field 1: Nom du Propriétaire / Gérant */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                  Nom Complet du Propriétaire / Gérant *
+                  {t("Nom Complet du Propriétaire / Gérant *", "Owner / Manager Full Name *")}
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
-                    placeholder="ex: Ansel Makomo"
+                    placeholder={t("ex: Ansel Makomo", "e.g. Ansel Makomo")}
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
                     className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
@@ -523,7 +532,7 @@ function RegisterForm() {
               <div className="space-y-3">
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                    Numéro de Téléphone / WhatsApp Principal *
+                    {t("Numéro de Téléphone / WhatsApp Principal *", "Primary Phone / WhatsApp Number *")}
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -540,14 +549,14 @@ function RegisterForm() {
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                    Adresse Email (Pour recevoir votre code de confirmation) *
+                    {t("Adresse Email (Pour recevoir votre code de confirmation) *", "Email Address (To receive your verification code) *")}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
-                      placeholder="ex: gerant@commerce.cd"
+                      placeholder={t("ex: gerant@commerce.cd", "e.g. owner@store.com")}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
@@ -564,14 +573,14 @@ function RegisterForm() {
               <div className="p-3 bg-blue-50/50 rounded-2xl border border-blue-100/80 mb-2">
                 <span className="text-[11px] font-bold text-blue-800 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-blue-600" />
-                  <span>Étape 4 sur 4 : Code PIN Caisse & Forfait</span>
+                  <span>{t("Étape 4 sur 4 : Code PIN Caisse & Forfait", "Step 4 of 4: POS PIN & Plan")}</span>
                 </span>
               </div>
 
               {/* Field 1: Code PIN */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                  Code PIN Secret du Gérant (4 chiffres) *
+                  {t("Code PIN Secret du Gérant (4 chiffres) *", "Owner Secret PIN Code (4 digits) *")}
                 </label>
                 <div className="relative">
                   <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -579,21 +588,21 @@ function RegisterForm() {
                     type="password"
                     maxLength={6}
                     required
-                    placeholder="ex: 2201"
+                    placeholder={t("ex: 2201", "e.g. 2201")}
                     value={pinCode}
                     onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ""))}
                     className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-base font-mono tracking-widest text-center font-bold focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
                   />
                 </div>
                 <span className="text-[10px] text-slate-400 mt-1 block text-center">
-                  Sert à verrouiller et déverrouiller instantanément votre caisse sur le terminal.
+                  {t("Sert à verrouiller et déverrouiller instantanément votre caisse sur le terminal.", "Used to instantly lock and unlock your POS register on this terminal.")}
                 </span>
               </div>
 
               {/* Field 2: Choix du Forfait */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                  Sélectionnez votre Forfait de démarrage ({currency})
+                  {t("Sélectionnez votre Forfait de démarrage", "Select your starter Plan")} ({currency})
                 </label>
 
                 {planNotice && (
@@ -605,7 +614,7 @@ function RegisterForm() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { id: "FREE" as SubscriptionPlan, name: "Essai 7j", isAvailable: true },
+                    { id: "FREE" as SubscriptionPlan, name: t("Essai 7j", "7d Trial"), isAvailable: true },
                     { id: "BASIC" as SubscriptionPlan, name: "Basic", popular: false, isAvailable: true },
                     { id: "PRO" as SubscriptionPlan, name: "Pro", popular: true, isAvailable: true },
                     { id: "BUSINESS" as SubscriptionPlan, name: "Business", isAvailable: true },
@@ -644,13 +653,13 @@ function RegisterForm() {
               {/* Field 3: Code de Parrainage / Affiliation (Optionnel) */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                  Code de Parrainage / Partenaire (Optionnel)
+                  {t("Code de Parrainage / Partenaire (Optionnel)", "Referral / Partner Code (Optional)")}
                 </label>
                 <div className="relative">
                   <Sparkles className="w-4 h-4 text-amber-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="ex: GP-8K9F2 (ou laissez vide)"
+                    placeholder={t("ex: GP-8K9F2 (ou laissez vide)", "e.g. GP-8K9F2 (or leave blank)")}
                     value={referralCode}
                     onChange={(e) => {
                       const val = e.target.value.toUpperCase();
@@ -664,7 +673,7 @@ function RegisterForm() {
                 {referralCode && (
                   <span className="text-[10px] text-emerald-600 font-bold mt-1 block flex items-center gap-1">
                     <Check className="w-3 h-3 text-emerald-600 inline" />
-                    Code partenaire appliqué : bénéficiez de vos avantages de bienvenue !
+                    {t("Code partenaire appliqué : bénéficiez de vos avantages de bienvenue !", "Partner code applied: welcome benefits unlocked!")}
                   </span>
                 )}
               </div>
@@ -682,23 +691,46 @@ function RegisterForm() {
                     className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
                   />
                   <span className="text-[11px] sm:text-xs text-slate-600 leading-relaxed">
-                    J&apos;accepte sans réserve les{" "}
-                    <Link
-                      href="/terms"
-                      target="_blank"
-                      className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5"
-                    >
-                      Conditions Générales d&apos;Utilisation
-                    </Link>{" "}
-                    et la{" "}
-                    <Link
-                      href="/privacy"
-                      target="_blank"
-                      className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5"
-                    >
-                      Politique de Confidentialité
-                    </Link>{" "}
-                    de Kuettu POS (RDC / OHADA).
+                    {t(
+                      <>
+                        J&apos;accepte sans réserve les{" "}
+                        <Link
+                          href="/terms"
+                          target="_blank"
+                          className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                        >
+                          Conditions Générales d&apos;Utilisation
+                        </Link>{" "}
+                        et la{" "}
+                        <Link
+                          href="/privacy"
+                          target="_blank"
+                          className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                        >
+                          Politique de Confidentialité
+                        </Link>{" "}
+                        de Kuettu POS (RDC / OHADA).
+                      </>,
+                      <>
+                        I accept the{" "}
+                        <Link
+                          href="/terms"
+                          target="_blank"
+                          className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                        >
+                          Terms of Service
+                        </Link>{" "}
+                        and{" "}
+                        <Link
+                          href="/privacy"
+                          target="_blank"
+                          className="font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                        >
+                          Privacy Policy
+                        </Link>{" "}
+                        of Kuettu POS (DRC / OHADA).
+                      </>
+                    )}
                   </span>
                 </label>
               </div>
@@ -714,7 +746,7 @@ function RegisterForm() {
                 className="py-3 px-4 rounded-2xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5 transition-all touch-press"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Précédent</span>
+                <span>{t("Précédent", "Previous")}</span>
               </button>
             ) : (
               <div />
@@ -726,7 +758,7 @@ function RegisterForm() {
                 onClick={handleNextStep}
                 className="py-3 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-lg shadow-blue-600/25 flex items-center gap-2 transition-all touch-press ml-auto"
               >
-                <span>Étape Suivante</span>
+                <span>{t("Étape Suivante", "Next Step")}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
@@ -736,10 +768,10 @@ function RegisterForm() {
                 className="py-3 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-xs shadow-lg shadow-blue-600/30 flex items-center gap-2 transition-all touch-press ml-auto disabled:opacity-50"
               >
                 {isLoading ? (
-                  <span>Création de votre boutique...</span>
+                  <span>{t("Création de votre boutique...", "Creating your store...")}</span>
                 ) : (
                   <>
-                    <span>Créer ma Boutique & Ouvrir la Caisse</span>
+                    <span>{t("Créer ma Boutique & Ouvrir la Caisse", "Create Store & Open POS")}</span>
                     <Sparkles className="w-4 h-4" />
                   </>
                 )}
@@ -751,23 +783,23 @@ function RegisterForm() {
         {/* Footer Link */}
         <div className="text-center mt-6 pt-4 border-t border-slate-100">
           <p className="text-xs text-slate-500">
-            Vous avez déjà une boutique enregistrée ?{" "}
+            {t("Vous avez déjà une boutique enregistrée ?", "Already have a registered store?")}{" "}
             <Link
               href="/auth/login"
               className="font-bold text-blue-600 hover:underline"
             >
-              Se connecter au terminal
+              {t("Se connecter au terminal", "Sign in to terminal")}
             </Link>
           </p>
 
           {/* Legal links */}
           <div className="mt-3 pt-2.5 flex items-center justify-center gap-3 text-[11px] text-slate-400">
             <Link href="/terms" className="hover:text-blue-600 transition-colors">
-              Conditions d&apos;Utilisation
+              {t("Conditions d'Utilisation", "Terms of Service")}
             </Link>
             <span>•</span>
             <Link href="/privacy" className="hover:text-blue-600 transition-colors">
-              Confidentialité RDC
+              {t("Confidentialité RDC", "Privacy Policy")}
             </Link>
           </div>
         </div>

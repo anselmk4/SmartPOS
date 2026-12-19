@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useSidebar } from "./sidebar-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { useRouter } from "next/navigation";
 import { useSync } from "@/lib/sync/sync-context";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -66,6 +67,7 @@ export function Sidebar() {
     terminalUsers,
   } = useAuth();
   const { isCollapsed, toggleCollapse, isMobileOpen, setIsMobileOpen } = useSidebar();
+  const { t } = useLanguage();
   const { rawCurrency, syncNow, isSyncing, pendingCount } = useSync();
   const [sidebarSyncToast, setSidebarSyncToast] = useState<string | null>(null);
 
@@ -82,7 +84,7 @@ export function Sidebar() {
   };
 
   const handleSidebarLogout = () => {
-    if (confirm("Voulez-vous vraiment vous déconnecter de votre session ?")) {
+    if (confirm(t("Voulez-vous vraiment vous déconnecter de votre session ?", "Are you sure you want to sign out of your session?"))) {
       setIsMobileOpen(false);
       logout();
       router.push("/auth/login");
@@ -173,7 +175,7 @@ export function Sidebar() {
   const handleVerifyPinAndRestore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (pinInput.length < 4) {
-      setPinError("Code PIN à 4 chiffres requis.");
+      setPinError(t("Code PIN à 4 chiffres requis.", "4-digit PIN code required."));
       return;
     }
 
@@ -186,7 +188,7 @@ export function Sidebar() {
       setIsMobileOpen(false);
       router.push("/owner");
     } else {
-      setPinError(res.message || "Code PIN incorrect.");
+      setPinError(res.message || t("Code PIN incorrect.", "Incorrect PIN code."));
       setPinInput("");
     }
   };
@@ -198,8 +200,8 @@ export function Sidebar() {
 
   const navItems = [
     {
-      label: "Caisse & Vente",
-      shortLabel: "Caisse",
+      label: t("Caisse & Vente", "POS & Sales"),
+      shortLabel: t("Caisse", "POS"),
       href: "/pos",
       icon: ShoppingCart,
       color: "text-blue-600",
@@ -207,8 +209,8 @@ export function Sidebar() {
       allowed: true,
     },
     {
-      label: "Journal des Ventes",
-      shortLabel: "Ventes",
+      label: t("Journal des Ventes", "Sales History"),
+      shortLabel: t("Ventes", "Sales"),
       href: "/sales",
       icon: Receipt,
       color: "text-blue-500",
@@ -216,8 +218,8 @@ export function Sidebar() {
       allowed: !isWaiter,
     },
     {
-      label: "Carnet de Dettes",
-      shortLabel: "Dettes",
+      label: t("Carnet de Dettes", "Debt Ledger"),
+      shortLabel: t("Dettes", "Debts"),
       href: "/debts",
       icon: BookOpen,
       color: "text-rose-600",
@@ -225,8 +227,8 @@ export function Sidebar() {
       allowed: !isWaiter,
     },
     {
-      label: "Clients & Fidélité",
-      shortLabel: "Clients",
+      label: t("Clients & Fidélité", "Customers & Loyalty"),
+      shortLabel: t("Clients", "Customers"),
       href: "/customers",
       icon: User,
       color: "text-sky-600",
@@ -234,8 +236,8 @@ export function Sidebar() {
       allowed: !isWaiter,
     },
     {
-      label: "Dépenses & Frais",
-      shortLabel: "Dépenses",
+      label: t("Dépenses & Frais", "Expenses & Costs"),
+      shortLabel: t("Dépenses", "Expenses"),
       href: "/expenses",
       icon: Wallet,
       color: "text-red-500",
@@ -243,8 +245,8 @@ export function Sidebar() {
       allowed: !isWaiter && (isOwner || isManager),
     },
     {
-      label: "Stocks & Articles",
-      shortLabel: "Stocks",
+      label: t("Stocks & Articles", "Inventory & Items"),
+      shortLabel: t("Stocks", "Stock"),
       href: "/inventory",
       icon: Package,
       color: "text-indigo-600",
@@ -252,8 +254,8 @@ export function Sidebar() {
       allowed: !isWaiter && (isOwner || isManager),
     },
     {
-      label: "Bilan & Marges",
-      shortLabel: "Bilan",
+      label: t("Bilan & Marges", "Analytics & Margins"),
+      shortLabel: t("Bilan", "Reports"),
       href: "/dashboard",
       icon: BarChart3,
       color: "text-emerald-600",
@@ -261,8 +263,8 @@ export function Sidebar() {
       allowed: !isWaiter && (isOwner || isManager),
     },
     {
-      label: "Espace Gérant",
-      shortLabel: "Gérant",
+      label: t("Espace Gérant", "Owner Portal"),
+      shortLabel: t("Gérant", "Owner"),
       href: "/owner",
       icon: Crown,
       color: "text-amber-500",
@@ -270,8 +272,8 @@ export function Sidebar() {
       allowed: !isWaiter && isOwner,
     },
     {
-      label: "Forfaits & SaaS",
-      shortLabel: "Forfaits",
+      label: t("Forfaits & SaaS", "Plans & Billing"),
+      shortLabel: t("Forfaits", "Billing"),
       href: "/billing",
       icon: Zap,
       color: "text-purple-600",
@@ -279,8 +281,8 @@ export function Sidebar() {
       allowed: !isWaiter && isOwner,
     },
     {
-      label: "Affiliation & Cadeaux",
-      shortLabel: "Affiliation",
+      label: t("Affiliation & Cadeaux", "Affiliate & Rewards"),
+      shortLabel: t("Affiliation", "Affiliate"),
       href: "/affiliate",
       icon: Gift,
       color: "text-pink-600",
@@ -288,8 +290,8 @@ export function Sidebar() {
       allowed: !isWaiter && (isOwner || isManager),
     },
     {
-      label: "Paramètres",
-      shortLabel: "Réglages",
+      label: t("Paramètres", "Settings"),
+      shortLabel: t("Réglages", "Settings"),
       href: "/settings",
       icon: Settings,
       color: "text-slate-600",
@@ -330,7 +332,7 @@ export function Sidebar() {
         {!isCollapsed && plan === "BUSINESS" && stores.length > 1 && (
           <div className="mt-3 pt-2.5 border-t border-slate-100">
             <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-              Commerce Actif
+              {t("Commerce Actif", "Active Store")}
             </label>
             <select
               value={store?.id || ""}
@@ -356,7 +358,7 @@ export function Sidebar() {
                 <Briefcase className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[9px] font-extrabold uppercase text-blue-600 tracking-wider">Activité</div>
+                <div className="text-[9px] font-extrabold uppercase text-blue-600 tracking-wider">{t("Activité", "Business Type")}</div>
                 <div className="text-xs font-bold text-slate-800 truncate" title={displayBusinessType}>
                   {displayBusinessType}
                 </div>
@@ -364,7 +366,7 @@ export function Sidebar() {
             </div>
 
             <div className="px-3 pt-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-              Menu Principal
+              {t("Menu Principal", "Main Menu")}
             </div>
           </div>
         )}
@@ -407,7 +409,7 @@ export function Sidebar() {
         {!isCollapsed && !isWaiter && (
           <div className="pt-4 mt-3 border-t border-slate-100 space-y-1.5">
             <div className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-              Raccourcis Directs
+              {t("Raccourcis Directs", "Quick Shortcuts")}
             </div>
 
             {canAccess("canPerformCashClosing") && (
@@ -419,7 +421,7 @@ export function Sidebar() {
                 className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/60 transition-colors touch-press text-left"
               >
                 <Receipt className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span>Ticket Z (Clôture)</span>
+                <span>{t("Ticket Z (Clôture)", "Z-Report (Closing)")}</span>
               </button>
             )}
 
@@ -432,7 +434,7 @@ export function Sidebar() {
                 className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/60 transition-colors touch-press text-left"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                <span>Export Excel / CSV</span>
+                <span>{t("Export Excel / CSV", "Export Excel / CSV")}</span>
               </button>
             )}
           </div>
@@ -451,7 +453,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-1.5 min-w-0">
                 <Crown className="w-4 h-4 text-amber-100 shrink-0 animate-bounce" />
-                <span className="truncate">Restaurer Propriétaire</span>
+                <span className="truncate">{t("Restaurer Propriétaire", "Restore Owner")}</span>
               </div>
               <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
             </button>
@@ -460,7 +462,7 @@ export function Sidebar() {
               onClick={handleRestoreOwnerClick}
               disabled={isRestoring}
               className="w-full flex items-center justify-center p-2 rounded-xl bg-amber-500 text-white hover:bg-amber-600 shadow-sm transition-all"
-              title="Restaurer l'accès Propriétaire"
+              title={t("Restaurer l'accès Propriétaire", "Restore Owner Access")}
             >
               <Crown className="w-4 h-4" />
             </button>
@@ -481,16 +483,16 @@ export function Sidebar() {
                   <span className="block text-[11px] font-black text-white truncate leading-tight">
                     {plan === "FREE"
                       ? trialInfo.isTrialExpired
-                        ? "Essai 7j Expiré"
-                        : `Essai (${trialInfo.daysRemaining}j)`
-                      : `Forfait ${currentPlanConfig.name}`}
+                        ? t("Essai 7j Expiré", "7d Trial Expired")
+                        : `${t("Essai", "Trial")} (${trialInfo.daysRemaining}${t("j", "d")})`
+                      : `${t("Forfait", "Plan")} ${currentPlanConfig.name}`}
                   </span>
                   <span className={`block text-[9px] font-medium ${plan === "FREE" && trialInfo.isTrialExpired ? "text-rose-400 font-black" : "text-slate-400"}`}>
                     {plan === "FREE" && trialInfo.isTrialExpired
-                      ? "Paiement Requis"
+                      ? t("Paiement Requis", "Payment Required")
                       : maxSales
-                      ? `${monthlySalesCount} / ${maxSales} ventes`
-                      : "Ventes illimitées"}
+                      ? `${monthlySalesCount} / ${maxSales} ${t("ventes", "sales")}`
+                      : t("Ventes illimitées", "Unlimited sales")}
                   </span>
                 </div>
               </div>
@@ -500,7 +502,7 @@ export function Sidebar() {
                 onClick={() => setIsMobileOpen(false)}
                 className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold shrink-0 transition-colors flex items-center gap-0.5"
               >
-                <span>Gérer</span>
+                <span>{t("Gérer", "Manage")}</span>
                 <ArrowRight className="w-2.5 h-2.5" />
               </Link>
             </div>
@@ -522,9 +524,9 @@ export function Sidebar() {
               <div className="text-[10px] text-slate-300 flex items-center gap-1 leading-tight pt-1 border-t border-slate-800/80">
                 <Zap className="w-3 h-3 text-amber-400 shrink-0" />
                 <span className="truncate">
-                  {nextPlan === "BASIC" && `Basic : 1 000 ventes & 10 caissiers`}
-                  {nextPlan === "PRO" && `Pro : Ventes illimitées & WhatsApp`}
-                  {nextPlan === "BUSINESS" && `Business : Multi-Dépôts`}
+                  {nextPlan === "BASIC" && t("Basic : 1 000 ventes & 10 caissiers", "Basic: 1,000 sales & 10 cashiers")}
+                  {nextPlan === "PRO" && t("Pro : Ventes illimitées & WhatsApp", "Pro: Unlimited sales & WhatsApp")}
+                  {nextPlan === "BUSINESS" && t("Business : Multi-Dépôts", "Business: Multi-Store")}
                 </span>
               </div>
             )}
@@ -550,10 +552,10 @@ export function Sidebar() {
         {!isCollapsed ? (
           <>
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-1 flex items-center justify-between">
-              <span>Session & Caisse</span>
+              <span>{t("Session & Caisse", "Session & POS")}</span>
               {pendingCount > 0 && (
                 <span className="text-[9px] font-bold text-amber-600 bg-amber-100 px-1.5 py-0.2 rounded-full">
-                  {pendingCount} en attente
+                  {pendingCount} {t("en attente", "pending")}
                 </span>
               )}
             </div>
@@ -563,10 +565,10 @@ export function Sidebar() {
                 onClick={handleSidebarSync}
                 disabled={isSyncing}
                 className="flex flex-col items-center justify-center p-2 rounded-xl bg-white border border-slate-200/80 hover:bg-blue-50 hover:border-blue-200 text-slate-700 hover:text-blue-600 transition-all shadow-2xs group relative touch-press"
-                title="Synchroniser avec le serveur"
+                title={t("Synchroniser avec le serveur", "Sync with server")}
               >
                 <RefreshCw className={`w-4 h-4 text-blue-500 mb-1 ${isSyncing ? "animate-spin" : "group-hover:rotate-180 transition-transform duration-500"}`} />
-                <span className="text-[10px] font-bold leading-tight">Synchro</span>
+                <span className="text-[10px] font-bold leading-tight">{t("Synchro", "Sync")}</span>
                 {pendingCount > 0 && (
                   <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border-2 border-white" />
                 )}
@@ -576,20 +578,20 @@ export function Sidebar() {
                 type="button"
                 onClick={handleSidebarLock}
                 className="flex flex-col items-center justify-center p-2 rounded-xl bg-white border border-slate-200/80 hover:bg-amber-50 hover:border-amber-200 text-slate-700 hover:text-amber-600 transition-all shadow-2xs group touch-press"
-                title="Verrouiller la caisse (Écran code PIN)"
+                title={t("Verrouiller la caisse (Écran code PIN)", "Lock register (PIN screen)")}
               >
                 <Lock className="w-4 h-4 text-amber-500 mb-1" />
-                <span className="text-[10px] font-bold leading-tight">Verrou</span>
+                <span className="text-[10px] font-bold leading-tight">{t("Verrou", "Lock")}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleSidebarLogout}
                 className="flex flex-col items-center justify-center p-2 rounded-xl bg-white border border-slate-200/80 hover:bg-rose-50 hover:border-rose-200 text-slate-700 hover:text-rose-600 transition-all shadow-2xs group touch-press"
-                title="Déconnexion"
+                title={t("Déconnexion", "Sign Out")}
               >
                 <LogOut className="w-4 h-4 text-rose-500 mb-1" />
-                <span className="text-[10px] font-bold leading-tight">Quitter</span>
+                <span className="text-[10px] font-bold leading-tight">{t("Quitter", "Exit")}</span>
               </button>
             </div>
             {sidebarSyncToast && (
@@ -635,15 +637,15 @@ export function Sidebar() {
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-slate-900 truncate leading-tight">
-                  {user?.name || "Utilisateur"}
+                  {user?.name || t("Utilisateur", "User")}
                 </div>
                 <div className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
                   {isOwner
-                    ? "Gérant Propriétaire"
+                    ? t("Gérant Propriétaire", "Store Owner")
                     : isWaiter
-                    ? "Serveur(se)"
+                    ? t("Serveur(se)", "Waiter")
                     : isCashier
-                    ? "Caissier"
+                    ? t("Caissier", "Cashier")
                     : "Manager"}
                 </div>
               </div>
@@ -652,12 +654,12 @@ export function Sidebar() {
             {/* Logout / Power Button */}
             <button
               onClick={() => {
-                if (confirm("Voulez-vous vous déconnecter de la caisse ?")) {
+                if (confirm(t("Voulez-vous vous déconnecter de la caisse ?", "Sign out of the POS?"))) {
                   logout();
                 }
               }}
               className="p-1.5 rounded-xl text-blue-500 hover:text-rose-600 hover:bg-white transition-colors shrink-0"
-              title="Déconnexion"
+              title={t("Déconnexion", "Sign Out")}
             >
               <Power className="w-4 h-4" />
             </button>
@@ -666,7 +668,7 @@ export function Sidebar() {
           <button
             onClick={toggleCollapse}
             className="w-full flex items-center justify-center p-2 rounded-xl text-blue-600 hover:bg-slate-100 transition-colors"
-            title="Déplier le menu"
+            title={t("Déplier le menu", "Expand menu")}
           >
             <ChevronRight className="w-5 h-5" />
           </button>
@@ -680,7 +682,7 @@ export function Sidebar() {
               onClick={() => setIsMobileOpen(false)}
               className="hover:text-blue-600 transition-colors"
             >
-              Conditions (CGU)
+              {t("Conditions (CGU)", "Terms")}
             </Link>
             <span>•</span>
             <Link
@@ -688,7 +690,7 @@ export function Sidebar() {
               onClick={() => setIsMobileOpen(false)}
               className="hover:text-blue-600 transition-colors"
             >
-              Confidentialité
+              {t("Confidentialité", "Privacy")}
             </Link>
           </div>
         )}
@@ -700,7 +702,7 @@ export function Sidebar() {
             className="hidden md:flex w-full items-center justify-center gap-1.5 mt-2 py-1.5 text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition-colors"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
-            <span>Replier</span>
+            <span>{t("Replier", "Collapse")}</span>
           </button>
         )}
       </div>
@@ -726,8 +728,8 @@ export function Sidebar() {
                   <Crown className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-white text-sm">Restaurer Accès Propriétaire</h3>
-                  <p className="text-[11px] text-slate-400">Accès total au tableau de bord</p>
+                  <h3 className="font-bold text-white text-sm">{t("Restaurer Accès Propriétaire", "Restore Owner Access")}</h3>
+                  <p className="text-[11px] text-slate-400">{t("Accès total au tableau de bord", "Full dashboard access")}</p>
                 </div>
               </div>
               <button
@@ -739,7 +741,10 @@ export function Sidebar() {
             </div>
 
             <div className="text-xs text-slate-300">
-              Veuillez saisir votre code PIN Propriétaire / Gérant pour réactiver immédiatement vos privilèges administrateur.
+              {t(
+                "Veuillez saisir votre code PIN Propriétaire / Gérant pour réactiver immédiatement vos privilèges administrateur.",
+                "Please enter your Owner / Manager PIN to immediately restore your administrator privileges."
+              )}
             </div>
 
             {pinError && (
@@ -752,7 +757,7 @@ export function Sidebar() {
             <form onSubmit={handleVerifyPinAndRestore} className="space-y-4">
               <div>
                 <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">
-                  Code PIN Propriétaire (4 chiffres)
+                  {t("Code PIN Propriétaire (4 chiffres)", "Owner PIN Code (4 digits)")}
                 </label>
                 <input
                   type="password"
@@ -773,14 +778,14 @@ export function Sidebar() {
                   onClick={() => setIsPinModalOpen(false)}
                   className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
                 >
-                  Annuler
+                  {t("Annuler", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={pinInput.length < 4 || isRestoring}
                   className="py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-amber-600/30"
                 >
-                  {isRestoring ? "Vérification..." : "Déverrouiller"}
+                  {isRestoring ? t("Vérification...", "Verifying...") : t("Déverrouiller", "Unlock")}
                 </button>
               </div>
             </form>

@@ -7,6 +7,8 @@ import { useAdminAuth } from "@/lib/admin/admin-context";
 import { adminFetch } from "@/lib/admin/admin-api";
 import { AdminThemeProvider } from "@/lib/admin/admin-theme-context";
 import { AdminThemeToggle } from "@/components/admin/admin-theme-toggle";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { LanguageToggle } from "@/components/shared/language-toggle";
 import {
   LayoutDashboard,
   Store,
@@ -29,6 +31,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const pathname = usePathname();
   const { admin, isAdminAuthenticated, isLoading, logoutAdmin } = useAdminAuth();
+  const { t } = useLanguage();
 
   // Real Database aggregate counts for badges
   const [counts, setCounts] = useState<{
@@ -79,7 +82,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-slate-400 font-mono">Vérification des accréditations Super Admin...</p>
+          <p className="text-xs text-slate-400 font-mono">{t("Vérification des accréditations Super Admin...", "Verifying Super Admin credentials...")}</p>
         </div>
       </div>
     );
@@ -91,14 +94,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   const navItems = [
-    { label: "Vue d'ensemble", href: "/admin", icon: LayoutDashboard, count: null },
-    { label: "Boutiques & Commerces", href: "/admin/tenants", icon: Store, count: counts.tenants },
-    { label: "Utilisateurs & Caissiers", href: "/admin/users", icon: Users, count: counts.users },
-    { label: "Abonnements & Mobile Money", href: "/admin/subscriptions", icon: CreditCard, count: counts.subscriptions },
-    { label: "Journal des Opérations", href: "/admin/logs", icon: ScrollText, count: null },
-    { label: "Programme Affiliés", href: "/admin/affiliates", icon: Gift, count: null },
-    { label: "Catalogue & Stocks Réseau", href: "/admin/catalog", icon: Package, count: counts.products },
-    { label: "Paramètres Système", href: "/admin/settings", icon: Settings, count: null },
+    { label: t("Vue d'ensemble", "Overview"), href: "/admin", icon: LayoutDashboard, count: null },
+    { label: t("Boutiques & Commerces", "Stores & Businesses"), href: "/admin/tenants", icon: Store, count: counts.tenants },
+    { label: t("Utilisateurs & Caissiers", "Users & Cashiers"), href: "/admin/users", icon: Users, count: counts.users },
+    { label: t("Abonnements & Mobile Money", "Subscriptions & Mobile Money"), href: "/admin/subscriptions", icon: CreditCard, count: counts.subscriptions },
+    { label: t("Journal des Opérations", "Operations Log"), href: "/admin/logs", icon: ScrollText, count: null },
+    { label: t("Programme Affiliés", "Affiliate Program"), href: "/admin/affiliates", icon: Gift, count: null },
+    { label: t("Catalogue & Stocks Réseau", "Network Catalog & Stock"), href: "/admin/catalog", icon: Package, count: counts.products },
+    { label: t("Paramètres Système", "System Settings"), href: "/admin/settings", icon: Settings, count: null },
   ];
 
   return (
@@ -179,19 +182,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 href="/pos"
                 target="_blank"
                 className="flex-1 py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
-                title="Ouvrir le terminal POS client"
+                title={t("Ouvrir le terminal POS client", "Open client POS terminal")}
               >
                 <ExternalLink className="w-3 h-3" />
-                <span>Vue Caisse</span>
+                <span>{t("Vue Caisse", "POS View")}</span>
               </Link>
 
               <button
                 onClick={logoutAdmin}
                 className="py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-[11px] font-bold flex items-center justify-center gap-1 transition-colors"
-                title="Se déconnecter de l'administration"
+                title={t("Se déconnecter de l'administration", "Log out of administration")}
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Quitter</span>
+                <span>{t("Quitter", "Sign Out")}</span>
               </button>
             </div>
           </div>
@@ -214,7 +217,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
 
             <div className="flex items-center gap-2.5 sm:gap-3">
-              {/* Dark / Light Mode Switcher */}
+              {/* Language & Dark / Light Mode Switcher */}
+              <LanguageToggle variant="dark" compact />
               <AdminThemeToggle />
 
               <button
@@ -224,14 +228,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   setTimeout(() => setIsRefreshing(false), 500);
                 }}
                 className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-                title="Actualiser les compteurs"
+                title={t("Actualiser les compteurs", "Refresh counters")}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-blue-400" : ""}`} />
               </button>
 
               <div className="hidden md:flex items-center gap-2 text-xs text-slate-400">
                 <Activity className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-                <span>Temps Réel</span>
+                <span>{t("Temps Réel", "Real-Time")}</span>
               </div>
             </div>
           </header>

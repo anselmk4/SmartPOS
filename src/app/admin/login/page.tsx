@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAdminAuth } from "@/lib/admin/admin-context";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { LanguageToggle } from "@/components/shared/language-toggle";
 import {
   ShieldAlert,
   Lock,
@@ -22,6 +24,7 @@ import {
 export default function AdminLoginPage() {
   const router = useRouter();
   const { loginAdmin, isAdminAuthenticated, isLoading } = useAdminAuth();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,7 +49,7 @@ export default function AdminLoginPage() {
     if (res.success) {
       router.push("/admin");
     } else {
-      setErrorMsg(res.message || "Accès refusé.");
+      setErrorMsg(res.message || t("Accès refusé.", "Access denied."));
     }
   };
 
@@ -67,16 +70,19 @@ export default function AdminLoginPage() {
             />
           </div>
           <div>
-            <p className="text-[10px] text-blue-400 font-mono font-bold uppercase tracking-wider">Super Administrateur</p>
+            <p className="text-[10px] text-blue-400 font-mono font-bold uppercase tracking-wider">{t("Super Administrateur", "Super Administrator")}</p>
           </div>
         </Link>
 
-        <Link
-          href="/"
-          className="text-xs font-semibold text-slate-400 hover:text-white px-3 py-1.5 rounded-xl border border-slate-800 hover:bg-slate-900 transition-colors"
-        >
-          ← Retour au site
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <LanguageToggle variant="dark" compact />
+          <Link
+            href="/"
+            className="text-xs font-semibold text-slate-400 hover:text-white px-3 py-1.5 rounded-xl border border-slate-800 hover:bg-slate-900 transition-colors"
+          >
+            {t("← Retour au site", "← Back to site")}
+          </Link>
+        </div>
       </header>
 
       {/* Main Login Card */}
@@ -87,10 +93,10 @@ export default function AdminLoginPage() {
               <ShieldAlert className="w-7 h-7" />
             </div>
             <h2 className="text-2xl font-black tracking-tight text-white">
-              Espace Administration
+              {t("Espace Administration", "Administration Portal")}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Accès réservé à la supervision globale de la plateforme SaaS Kuettu Global POS.
+              {t("Accès réservé à la supervision globale de la plateforme SaaS Kuettu Global POS.", "Access restricted to global supervision of the Kuettu Global POS SaaS platform.")}
             </p>
           </div>
 
@@ -104,7 +110,7 @@ export default function AdminLoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                Email Administrateur
+                {t("Email Administrateur", "Administrator Email")}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -121,7 +127,7 @@ export default function AdminLoginPage() {
 
             <div>
               <label className="text-xs font-bold text-slate-300 block mb-1.5">
-                Mot de Passe Principal
+                {t("Mot de Passe Principal", "Master Password")}
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -149,10 +155,10 @@ export default function AdminLoginPage() {
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-sm shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 transition-all touch-press disabled:opacity-50"
             >
               {isSubmitting ? (
-                <span>Connexion sécurisée en cours...</span>
+                <span>{t("Connexion sécurisée en cours...", "Secure login in progress...")}</span>
               ) : (
                 <>
-                  <span>Accéder au Dashboard Master</span>
+                  <span>{t("Accéder au Dashboard Master", "Access Master Dashboard")}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -163,7 +169,7 @@ export default function AdminLoginPage() {
 
       {/* Footer */}
       <footer className="relative z-10 p-6 text-center text-xs text-slate-500">
-        <p>© {new Date().getFullYear()} Kuettu Global POS • Console de Contrôle Centralisée</p>
+        <p>© {new Date().getFullYear()} Kuettu Global POS • {t("Console de Contrôle Centralisée", "Centralized Control Console")}</p>
       </footer>
     </div>
   );

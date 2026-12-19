@@ -6,6 +6,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, generateUUID, DEFAULT_STORE_ID, createStaffUser, updateStaffUser, deleteStaffUser } from "@/lib/db/dexie-db";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useSync } from "@/lib/sync/sync-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { PinLockScreen } from "@/components/auth/pin-lock-screen";
 import { UpgradePromptModal } from "@/components/plans/upgrade-prompt-modal";
 import type { User, UserRole, Store, PayrollRecord, LeaveRecord } from "@/lib/shared/types";
@@ -59,6 +60,7 @@ export default function OwnerSupervisionPage() {
     selectStore,
   } = useAuth();
   const { formatMoney } = useSync();
+  const { t } = useLanguage();
 
   const currentStoreId = authStore?.id || DEFAULT_STORE_ID;
   const currentTenantId = tenant?.id;
@@ -187,7 +189,7 @@ export default function OwnerSupervisionPage() {
   }
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Espace Propriétaire Verrouillé" />;
+    return <PinLockScreen title={t("Espace Propriétaire Verrouillé", "Owner Portal Locked")} />;
   }
 
   // Locked for FREE plan users
@@ -200,21 +202,24 @@ export default function OwnerSupervisionPage() {
           </div>
 
           <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-            Forfait Commerçant Pro & Business
+            {t("Forfait Commerçant Pro & Business", "Merchant Pro & Business Plans")}
           </span>
 
           <h3 className="font-black text-slate-900 text-2xl mt-3 mb-2">
-            Supervision Gérant à Distance
+            {t("Supervision Gérant à Distance", "Remote Owner Supervision")}
           </h3>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
-            Suivez depuis votre smartphone le montant réel d'espèces dans le tiroir-caisse, les flux Mobile Money en direct, et créez des accès caissiers avec code PIN distinct.
+            {t(
+              "Suivez depuis votre smartphone le montant réel d'espèces dans le tiroir-caisse, les flux Mobile Money en direct, et créez des accès caissiers avec code PIN distinct.",
+              "Track live cash drawer totals, real-time Mobile Money flows, and create cashier accounts with dedicated PIN codes from your smartphone."
+            )}
           </p>
 
           <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 text-left space-y-2 mb-6 text-xs text-slate-700">
-            <div className="flex items-center gap-2">✓ Suivi du tiroir-caisse et des encaissements journaliers</div>
-            <div className="flex items-center gap-2">✓ Marges bénéficiaires et radar financier en temps réel</div>
-            <div className="flex items-center gap-2">✓ Gestion des employés & codes PIN sans accès aux prix d'achat</div>
-            <div className="flex items-center gap-2">✓ Ventes et caisse illimitées</div>
+            <div className="flex items-center gap-2">{t("✓ Suivi du tiroir-caisse et des encaissements journaliers", "✓ Live cash drawer and daily collections tracking")}</div>
+            <div className="flex items-center gap-2">{t("✓ Marges bénéficiaires et radar financier en temps réel", "✓ Real-time profit margins and financial radar")}</div>
+            <div className="flex items-center gap-2">{t("✓ Gestion des employés & codes PIN sans accès aux prix d'achat", "✓ Staff & PIN management without exposing purchase costs")}</div>
+            <div className="flex items-center gap-2">{t("✓ Ventes et caisse illimitées", "✓ Unlimited sales and registers")}</div>
           </div>
 
           <div className="flex gap-2">
@@ -222,13 +227,13 @@ export default function OwnerSupervisionPage() {
               href="/pos"
               className="flex-1 py-3 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
             >
-              Retour à la Caisse
+              {t("Retour à la Caisse", "Back to POS")}
             </Link>
             <Link
               href="/billing"
               className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20"
             >
-              Débloquer avec Pro
+              {t("Débloquer avec Pro", "Unlock with Pro")}
             </Link>
           </div>
         </div>
@@ -241,22 +246,25 @@ export default function OwnerSupervisionPage() {
       <div className="flex-1 flex items-center justify-center p-4 bg-slate-100">
         <div className="bg-white rounded-3xl p-6 max-w-md w-full text-center border border-slate-200 shadow-lg">
           <LockKeyhole className="w-12 h-12 text-rose-500 mx-auto mb-2" />
-          <h3 className="font-extrabold text-slate-900 text-lg">Accès Restreint</h3>
+          <h3 className="font-extrabold text-slate-900 text-lg">{t("Accès Restreint", "Restricted Access")}</h3>
           <p className="text-xs text-slate-500 mt-1">
-            Cet écran est réservé au Propriétaire / Gérant du commerce. Votre compte actuel est configuré en rôle Caissier.
+            {t(
+              "Cet écran est réservé au Propriétaire / Gérant du commerce. Votre compte actuel est configuré en rôle Caissier.",
+              "This screen is restricted to the Store Owner / Manager. Your current account is set to Cashier role."
+            )}
           </p>
           <div className="mt-4 flex gap-2 justify-center">
             <Link
               href="/pos"
               className="py-2 px-4 rounded-xl bg-blue-600 text-white font-bold text-xs"
             >
-              Aller à la Caisse
+              {t("Aller à la Caisse", "Go to POS")}
             </Link>
             <button
               onClick={() => switchRole("OWNER")}
               className="py-2 px-4 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs"
             >
-              Simuler rôle Gérant
+              {t("Simuler rôle Gérant", "Simulate Owner Role")}
             </button>
           </div>
         </div>
@@ -648,20 +656,23 @@ export default function OwnerSupervisionPage() {
           <div className="flex items-center gap-2 mb-1">
             <span className="bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full flex items-center gap-1">
               <Crown className="w-3 h-3" />
-              <span>Espace Propriétaire SaaS ({plan})</span>
+              <span>{t("Espace Propriétaire SaaS", "SaaS Owner Portal")} ({plan})</span>
             </span>
-            <span className="text-xs text-slate-400">Boutique : {authStore?.name || tenant?.name}</span>
+            <span className="text-xs text-slate-400">{t("Boutique :", "Store:")} {authStore?.name || tenant?.name}</span>
           </div>
-          <h2 className="text-2xl font-black">Supervision à Distance de la Boutique</h2>
+          <h2 className="text-2xl font-black">{t("Supervision à Distance de la Boutique", "Remote Store Supervision")}</h2>
           <p className="text-xs text-slate-300 mt-1">
-            Suivez les ventes de vos caissiers, vos espèces et vos marges en direct depuis votre smartphone.
+            {t(
+              "Suivez les ventes de vos caissiers, vos espèces et vos marges en direct depuis votre smartphone.",
+              "Track your cashiers' sales, drawer cash, and margins live from your smartphone."
+            )}
           </p>
         </div>
 
         {/* Demo Quick Role Switcher */}
         <div className="bg-white/10 backdrop-blur p-3 rounded-2xl border border-white/10 flex flex-col gap-1.5 shrink-0 w-full sm:w-auto">
           <span className="text-[10px] uppercase font-bold text-slate-300 tracking-wider">
-            Rôle Actif (Simulation) :
+            {t("Rôle Actif (Simulation) :", "Active Role (Simulation):")}
           </span>
           <div className="grid grid-cols-3 gap-1 w-full">
             <button
@@ -672,7 +683,7 @@ export default function OwnerSupervisionPage() {
                   : "bg-white/10 text-slate-300 hover:bg-white/20"
               }`}
             >
-              Gérant
+              {t("Gérant", "Owner")}
             </button>
             <button
               onClick={() => switchRole("CASHIER")}
@@ -682,7 +693,7 @@ export default function OwnerSupervisionPage() {
                   : "bg-white/10 text-slate-300 hover:bg-white/20"
               }`}
             >
-              Caissier
+              {t("Caissier", "Cashier")}
             </button>
             <button
               onClick={() => switchRole("WAITER")}
@@ -692,7 +703,7 @@ export default function OwnerSupervisionPage() {
                   : "bg-white/10 text-slate-300 hover:bg-white/20"
               }`}
             >
-              Serveur
+              {t("Serveur", "Waiter")}
             </button>
           </div>
         </div>
@@ -703,14 +714,14 @@ export default function OwnerSupervisionPage() {
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-blue-200/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
-              Espèces en Caisse (Tiroir)
+              {t("Espèces en Caisse (Tiroir)", "Cash in Register (Drawer)")}
             </span>
             <DollarSign className="w-4 h-4 text-blue-600" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-blue-700">
             {formatMoney(todayCashInRegister)}
           </div>
-          <p className="text-[10px] text-slate-500 mt-1">À récupérer ce soir</p>
+          <p className="text-[10px] text-slate-500 mt-1">{t("À récupérer ce soir", "To collect tonight")}</p>
         </div>
 
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
@@ -723,33 +734,33 @@ export default function OwnerSupervisionPage() {
           <div className="text-xl sm:text-2xl font-black text-sky-700">
             {formatMoney(todayMobileMoney)}
           </div>
-          <p className="text-[10px] text-slate-500 mt-1">Encaissé sur les téléphones</p>
+          <p className="text-[10px] text-slate-500 mt-1">{t("Encaissé sur les téléphones", "Collected on mobile wallets")}</p>
         </div>
 
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-800">
-              Marge Bénéficiaire (Jour)
+              {t("Marge Bénéficiaire (Jour)", "Profit Margin (Today)")}
             </span>
             <TrendingUp className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-indigo-600">
             +{formatMoney(todayGrossProfit)}
           </div>
-          <p className="text-[10px] text-slate-500 mt-1">Bénéfice brut estimé</p>
+          <p className="text-[10px] text-slate-500 mt-1">{t("Bénéfice brut estimé", "Estimated gross profit")}</p>
         </div>
 
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-rose-200/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
-              Crédits Accordés (Jour)
+              {t("Crédits Accordés (Jour)", "Credits Issued (Today)")}
             </span>
             <BookOpen className="w-4 h-4 text-rose-600" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-rose-600">
             {formatMoney(todayDebtsGiven)}
           </div>
-          <p className="text-[10px] text-slate-500 mt-1">Total dettes : {formatMoney(totalDebtsOutstanding)}</p>
+          <p className="text-[10px] text-slate-500 mt-1">{t("Total dettes :", "Total debts:")} {formatMoney(totalDebtsOutstanding)}</p>
         </div>
       </div>
 
@@ -760,16 +771,19 @@ export default function OwnerSupervisionPage() {
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-slate-900 text-base sm:text-lg flex items-center gap-2">
                 <Building className="w-5 h-5 text-indigo-600" />
-                <span>Réseau de Magasins & Boutiques ({stores.length})</span>
+                <span>{t("Réseau de Magasins & Boutiques", "Store & Warehouse Network")} ({stores.length})</span>
               </h3>
               <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
                 plan === "BUSINESS" ? "bg-indigo-100 text-indigo-800" : "bg-slate-100 text-slate-600"
               }`}>
-                {plan === "BUSINESS" ? "Multi-Boutiques Actif" : "1 Boutique (Passez à Business)"}
+                {plan === "BUSINESS" ? t("Multi-Boutiques Actif", "Multi-Store Active") : t("1 Boutique (Passez à Business)", "1 Store (Upgrade to Business)")}
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              Gérez plusieurs points de vente ou dépôts sous le même compte avec consolidation du chiffre d'affaires
+              {t(
+                "Gérez plusieurs points de vente ou dépôts sous le même compte avec consolidation du chiffre d'affaires",
+                "Manage multiple retail locations or warehouses under one account with consolidated revenue"
+              )}
             </p>
           </div>
 
@@ -784,7 +798,7 @@ export default function OwnerSupervisionPage() {
             className="py-2.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-indigo-600/20 touch-press"
           >
             <Plus className="w-4 h-4" />
-            <span>Nouvelle Boutique</span>
+            <span>{t("Nouvelle Boutique", "New Store")}</span>
           </button>
         </div>
 
@@ -902,16 +916,19 @@ export default function OwnerSupervisionPage() {
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-slate-900 text-base sm:text-lg flex items-center gap-2">
                 <Users className="w-5 h-5 text-blue-600" />
-                <span>Gestion du Personnel & Caissiers</span>
+                <span>{t("Gestion du Personnel & Caissiers", "Staff & Cashier Management")}</span>
               </h3>
               {!canAccess("canCreateMultipleCashiers") && (
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                  Plan Payant
+                  {t("Plan Payant", "Paid Plan")}
                 </span>
               )}
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Créez et gérez des accès caisse avec code PIN sécurisé sans visibilité sur vos marges d'achat
+              {t(
+                "Créez et gérez des accès caisse avec code PIN sécurisé sans visibilité sur vos marges d'achat",
+                "Create and manage secure PIN register accounts without exposing purchase margins"
+              )}
             </p>
           </div>
 
@@ -926,7 +943,7 @@ export default function OwnerSupervisionPage() {
             className="py-2.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20 touch-press"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Nouveau Membre</span>
+            <span>{t("Nouveau Membre", "New Staff Member")}</span>
           </button>
         </div>
 

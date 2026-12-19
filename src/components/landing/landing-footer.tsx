@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   Store,
   ShieldCheck,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 
 export default function LandingFooter() {
+  const { t } = useLanguage();
   return (
     <footer className="bg-slate-950 text-slate-300 border-t border-slate-800/80 pt-16 pb-10 px-4 sm:px-6 lg:px-8 font-sans relative overflow-hidden">
       {/* Background Ambient Glow */}
@@ -41,11 +43,14 @@ export default function LandingFooter() {
               </div>
               <div>
                 <h3 className="text-xl font-black text-white">Kuettu Global POS</h3>
-                <p className="text-xs text-emerald-400 font-semibold">Le Micro-ERP Caisse & Gestion N°1 en Afrique</p>
+                <p className="text-xs text-emerald-400 font-semibold">{t("Le Micro-ERP Caisse & Gestion N°1 en Afrique", "Africa's #1 Offline-First POS & Micro-ERP")}</p>
               </div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed mt-2">
-              Solution complète de point de vente, gestion des stocks, carnet de dettes avec relance WhatsApp et encaissement Mobile Money (M-Pesa, Airtel, Orange, Afrimoney). Fonctionne 100% hors-ligne avec synchronisation Cloud.
+              {t(
+                "Solution complète de point de vente, gestion des stocks, carnet de dettes avec relance WhatsApp et encaissement Mobile Money (M-Pesa, Airtel, Orange, Afrimoney). Fonctionne 100% hors-ligne avec synchronisation Cloud.",
+                "Complete point-of-sale, inventory management, debt ledger with 1-click WhatsApp reminders, and Mobile Money payments (M-Pesa, Airtel, Orange, Afrimoney). Works 100% offline with seamless Cloud sync."
+              )}
             </p>
           </div>
 
@@ -54,7 +59,7 @@ export default function LandingFooter() {
               href="/auth/register"
               className="w-full sm:w-auto py-3 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-lg shadow-emerald-950 transition-all flex items-center justify-center gap-2 touch-press"
             >
-              <span>Créer mon Compte Gratuit</span>
+              <span>{t("Créer mon Compte Gratuit", "Create Free Account")}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
 
@@ -63,7 +68,7 @@ export default function LandingFooter() {
               className="w-full sm:w-auto py-3 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 flex items-center justify-center gap-2 transition-all touch-press"
             >
               <Store className="w-4 h-4 text-emerald-400" />
-              <span>Ouvrir la Caisse</span>
+              <span>{t("Ouvrir la Caisse", "Open POS")}</span>
             </Link>
           </div>
         </div>
@@ -74,37 +79,37 @@ export default function LandingFooter() {
           <div className="space-y-3">
             <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
               <Store className="w-3.5 h-3.5 text-blue-400" />
-              <span>Caisse & Ventes</span>
+              <span>{t("Caisse & Ventes", "POS & Sales")}</span>
             </h4>
             <ul className="space-y-2 text-xs text-slate-400">
               <li>
                 <Link href="/pos" className="hover:text-blue-400 transition-colors">
-                  Caisse Tactile 0ms (Offline)
+                  {t("Caisse Tactile 0ms (Offline)", "0ms Touch POS (Offline)")}
                 </Link>
               </li>
               <li>
                 <Link href="/debts" className="hover:text-blue-400 transition-colors">
-                  Carnet de Dettes & WhatsApp
+                  {t("Carnet de Dettes & WhatsApp", "Debt Ledger & WhatsApp")}
                 </Link>
               </li>
               <li>
                 <Link href="/inventory" className="hover:text-blue-400 transition-colors">
-                  Gestion des Stocks & Alertes
+                  {t("Gestion des Stocks & Alertes", "Inventory & Low-Stock Alerts")}
                 </Link>
               </li>
               <li>
                 <Link href="/sales" className="hover:text-blue-400 transition-colors">
-                  Historique des Ventes & Reçus
+                  {t("Historique des Ventes & Reçus", "Sales History & Receipts")}
                 </Link>
               </li>
               <li>
                 <Link href="/owner" className="hover:text-blue-400 transition-colors">
-                  Multi-Magasins & Dépôts
+                  {t("Multi-Magasins & Dépôts", "Multi-Store & Warehouses")}
                 </Link>
               </li>
               <li>
                 <Link href="/reports" className="hover:text-blue-400 transition-colors">
-                  Rapports & Clôtures Journalières
+                  {t("Rapports & Clôtures Journalières", "Reports & Daily Z-Closing")}
                 </Link>
               </li>
             </ul>
@@ -114,37 +119,37 @@ export default function LandingFooter() {
           <div className="space-y-3">
             <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Par Secteur</span>
+              <span>{t("Par Secteur", "By Industry")}</span>
             </h4>
             <ul className="space-y-2 text-xs text-slate-400">
               <li>
                 <Link href="/#types" className="hover:text-indigo-400 transition-colors">
-                  Alimentations & Supérettes
+                  {t("Alimentations & Supérettes", "Grocery & Mini-Markets")}
                 </Link>
               </li>
               <li>
                 <Link href="/#types" className="hover:text-indigo-400 transition-colors">
-                  Restaurants, Bars & Terrasses
+                  {t("Restaurants, Bars & Terrasses", "Restaurants, Bars & Lounges")}
                 </Link>
               </li>
               <li>
                 <Link href="/#types" className="hover:text-indigo-400 transition-colors">
-                  Quincailleries & Matériaux
+                  {t("Quincailleries & Matériaux", "Hardware & Building Materials")}
                 </Link>
               </li>
               <li>
                 <Link href="/#types" className="hover:text-indigo-400 transition-colors">
-                  Prêt-à-porter & Boutiques Mode
+                  {t("Prêt-à-porter & Boutiques Mode", "Apparel & Fashion Boutiques")}
                 </Link>
               </li>
               <li>
                 <Link href="/#types" className="hover:text-indigo-400 transition-colors">
-                  Dépôts de Boissons & Grossistes
+                  {t("Dépôts de Boissons & Grossistes", "Beverage Depots & Wholesalers")}
                 </Link>
               </li>
               <li>
                 <Link href="/#types" className="hover:text-indigo-400 transition-colors">
-                  Services d'Impression & Bureautique
+                  {t("Services d'Impression & Bureautique", "Printing & Office Services")}
                 </Link>
               </li>
             </ul>
@@ -154,7 +159,7 @@ export default function LandingFooter() {
           <div className="space-y-3">
             <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
               <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Paiements & POS</span>
+              <span>{t("Paiements & POS", "Payments & Hardware")}</span>
             </h4>
             <ul className="space-y-2 text-xs text-slate-400">
               <li>
@@ -179,12 +184,12 @@ export default function LandingFooter() {
               </li>
               <li>
                 <Link href="/#hardware" className="hover:text-emerald-400 transition-colors">
-                  Imprimantes Thermiques 58/80mm
+                  {t("Imprimantes Thermiques 58/80mm", "Thermal Printers 58/80mm")}
                 </Link>
               </li>
               <li>
                 <Link href="/#hardware" className="hover:text-emerald-400 transition-colors">
-                  Scanners & Douchettes Code-barres
+                  {t("Scanners & Douchettes Code-barres", "Barcode Scanners")}
                 </Link>
               </li>
             </ul>
@@ -194,22 +199,22 @@ export default function LandingFooter() {
           <div className="space-y-3">
             <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
               <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
-              <span>Ressources & Aide</span>
+              <span>{t("Ressources & Aide", "Resources & Help")}</span>
             </h4>
             <ul className="space-y-2 text-xs text-slate-400">
               <li>
                 <Link href="/#faq" className="hover:text-amber-400 transition-colors">
-                  Foire Aux Questions (FAQ)
+                  {t("Foire Aux Questions (FAQ)", "Frequently Asked Questions (FAQ)")}
                 </Link>
               </li>
               <li>
                 <Link href="/#pricing" className="hover:text-amber-400 transition-colors">
-                  Tarifs & Abonnements
+                  {t("Tarifs & Abonnements", "Pricing & Plans")}
                 </Link>
               </li>
               <li>
                 <Link href="/guide" className="hover:text-amber-400 transition-colors font-semibold text-emerald-400">
-                  Guide Pas-à-Pas (Onboarding & Paiement)
+                  {t("Guide Pas-à-Pas (Onboarding & Paiement)", "Step-by-Step Guide (Onboarding & Billing)")}
                 </Link>
               </li>
               <li>
@@ -220,13 +225,13 @@ export default function LandingFooter() {
                   className="hover:text-emerald-400 transition-colors flex items-center gap-1"
                 >
                   <MessageCircle className="w-3 h-3 text-emerald-400" />
-                  <span>Assistance WhatsApp (+243 990 387 237)</span>
+                  <span>{t("Assistance WhatsApp (+243 990 387 237)", "WhatsApp Support (+243 990 387 237)")}</span>
                 </a>
               </li>
               <li>
                 <Link href="/admin/login" className="hover:text-blue-400 transition-colors flex items-center gap-1">
                   <Lock className="w-3 h-3 text-blue-400" />
-                  <span>Espace Super-Admin</span>
+                  <span>{t("Espace Super-Admin", "Super-Admin Portal")}</span>
                 </Link>
               </li>
             </ul>
@@ -236,7 +241,7 @@ export default function LandingFooter() {
           <div className="space-y-3">
             <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
-              <span>Sécurité & Légal</span>
+              <span>{t("Sécurité & Légal", "Security & Legal")}</span>
             </h4>
             <ul className="space-y-2 text-xs text-slate-400">
               <li>
@@ -244,7 +249,7 @@ export default function LandingFooter() {
                   href="/terms"
                   className="hover:text-purple-400 font-semibold text-slate-300 transition-colors flex items-center gap-1"
                 >
-                  <span>Conditions d&apos;Utilisation (CGU)</span>
+                  <span>{t("Conditions d'Utilisation (CGU)", "Terms of Service")}</span>
                 </Link>
               </li>
               <li>
@@ -252,16 +257,16 @@ export default function LandingFooter() {
                   href="/privacy"
                   className="hover:text-purple-400 font-semibold text-slate-300 transition-colors flex items-center gap-1"
                 >
-                  <span>Politique de Confidentialité</span>
+                  <span>{t("Politique de Confidentialité", "Privacy Policy")}</span>
                 </Link>
               </li>
               <li>
-                <span className="text-slate-300 font-semibold block">Chiffrement AES-256</span>
-                <span className="text-[10px] text-slate-500">Données Cloud chiffrées</span>
+                <span className="text-slate-300 font-semibold block">{t("Chiffrement AES-256", "AES-256 Encryption")}</span>
+                <span className="text-[10px] text-slate-500">{t("Données Cloud chiffrées", "Encrypted Cloud Data")}</span>
               </li>
               <li>
-                <span className="text-slate-300 font-semibold block">Architecture Offline-First</span>
-                <span className="text-[10px] text-slate-500">Base locale protégée</span>
+                <span className="text-slate-300 font-semibold block">{t("Architecture Offline-First", "Offline-First Architecture")}</span>
+                <span className="text-[10px] text-slate-500">{t("Base locale protégée", "Protected Local Database")}</span>
               </li>
               <li>
                 <div className="pt-2 text-[11px] text-slate-400 space-y-1">
@@ -271,7 +276,7 @@ export default function LandingFooter() {
                   </div>
                   <div className="flex items-center gap-1">
                     <Globe className="w-3 h-3 text-emerald-400" />
-                    <span>République Démocratique du Congo</span>
+                    <span>{t("République Démocratique du Congo", "Democratic Republic of the Congo")}</span>
                   </div>
                 </div>
               </li>
@@ -282,14 +287,14 @@ export default function LandingFooter() {
         {/* Bottom Bar with Powered by Kuettu Corporation */}
         <div className="pt-8 mt-8 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex items-center gap-3 flex-wrap justify-center md:justify-start">
-            <span>© {new Date().getFullYear()} Kuettu Global POS. Tous droits réservés.</span>
+            <span>© {new Date().getFullYear()} Kuettu Global POS. {t("Tous droits réservés.", "All rights reserved.")}</span>
             <span className="text-slate-600">•</span>
             <Link href="/terms" className="hover:text-emerald-400 text-slate-400 transition-colors">
-              Conditions Générales
+              {t("Conditions Générales", "Terms of Use")}
             </Link>
             <span className="text-slate-600">•</span>
             <Link href="/privacy" className="hover:text-emerald-400 text-slate-400 transition-colors">
-              Confidentialité RDC
+              {t("Confidentialité RDC", "Privacy Policy")}
             </Link>
           </div>
 

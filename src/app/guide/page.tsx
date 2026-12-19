@@ -39,6 +39,7 @@ import {
   Play,
 } from "lucide-react";
 import LandingFooter from "@/components/landing/landing-footer";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface GuideStep {
   id: string;
@@ -57,7 +58,230 @@ interface GuideStep {
   }[];
 }
 
-const GUIDE_STEPS: GuideStep[] = [
+const getGuideSteps = (isEn: boolean): GuideStep[] =>
+  isEn
+    ? [
+        {
+          id: "step-1",
+          stepNumber: "01",
+          title: "Sign Up & Store Setup",
+          shortDesc: "Create your account in 2 minutes, configure currencies and your business type.",
+          badge: "Quick Start",
+          badgeColor: "bg-blue-100 text-blue-700 border-blue-200",
+          icon: Store,
+          sections: [
+            {
+              title: "1. Streamlined Registration Form",
+              description:
+                "Enter your name, phone number (WhatsApp), email address, and owner password. Get instant access with no credit card required.",
+              tips: [
+                "Use a valid WhatsApp number to receive system alerts and test debt reminders.",
+                "Your master password is only used for initial login and store administration.",
+              ],
+              details: [
+                { label: "Time required", value: "Under 2 minutes" },
+                { label: "Documents required", value: "No bank documents needed" },
+                { label: "Free trial", value: "Immediate access to all features" },
+              ],
+              visualType: "steps",
+            },
+            {
+              title: "2. Primary & Secondary Currency Selection",
+              description:
+                "Kuettu Global POS is calibrated for multi-currency African economies. Set your primary currency (Congolese Franc CDF, CFA Franc XOF/XAF, US Dollar USD) and configure your register exchange rate.",
+              tips: [
+                "The exchange rate can be updated anytime from Settings without affecting past sales.",
+                "The register automatically calculates change in your chosen currency.",
+              ],
+            },
+            {
+              title: "3. Business Sector Selection",
+              description:
+                "Choose your industry (Grocery, Mini-Market, Hardware, Restaurant/Bar, Fashion, Print Shop, Beverage Depot) to pre-configure adapted modules (table management, units of measure, receipt formats).",
+            },
+          ],
+        },
+        {
+          id: "step-2",
+          stepNumber: "02",
+          title: "POS Security & Cashier PINs",
+          shortDesc: "Protect your profit margins and let staff switch shifts in 1 second via PIN.",
+          badge: "Anti-Theft & Privacy",
+          badgeColor: "bg-emerald-100 text-emerald-700 border-emerald-200",
+          icon: Lock,
+          sections: [
+            {
+              title: "1. 4-Digit Cashier PIN Assignment",
+              description:
+                "Each employee (Cashier, Waiter, Salesperson) gets a personal 4-digit PIN code. They can lock and unlock the POS instantly without re-entering emails or complex passwords.",
+              tips: [
+                "Quick-lock with one tap on the padlock icon at the top right of the screen.",
+                "The active cashier's name is automatically printed on every sales receipt.",
+              ],
+              visualType: "security",
+            },
+            {
+              title: "2. Strict Margin & Profit Hiding",
+              description:
+                "Cashier profiles NEVER see your purchase prices, profit margins, or owner financial reports. They only access the sales catalog, checkout, and their own cash drawer closing.",
+              details: [
+                { label: "Owner / Admin Role", value: "Full access (Costs, Margins, Reports, Z-Closing)" },
+                { label: "Cashier Role", value: "Sales & Checkout only, zero margins visible" },
+                { label: "Audit Trail", value: "Full traceability of every sale per cashier" },
+              ],
+            },
+          ],
+        },
+        {
+          id: "step-3",
+          stepNumber: "03",
+          title: "Product Catalog & Stock Control",
+          shortDesc: "Add items with photos, barcodes, sales units, and low-stock threshold alerts.",
+          badge: "Smart Inventory",
+          badgeColor: "bg-purple-100 text-purple-700 border-purple-200",
+          icon: Layers,
+          sections: [
+            {
+              title: "1. Express Item Creation",
+              description:
+                "Create products by entering name, category, cost price, selling price, and stock quantity. Assign a color or photo for instant visual recognition at the register.",
+              tips: [
+                "Compatible with USB and Bluetooth barcode scanners.",
+                "Set a low-stock alert threshold to get notified before running out.",
+              ],
+            },
+            {
+              title: "2. Movement Tracking & Restock Alerts",
+              description:
+                "Every sale automatically deducts local stock (Dexie) and syncs status as soon as Internet is detected. View critical low-stock items at a glance.",
+            },
+          ],
+        },
+        {
+          id: "step-4",
+          stepNumber: "04",
+          title: "POS Sales & 0ms Offline Mode",
+          shortDesc: "Check out with zero latency, even during power cuts or Internet outages.",
+          badge: "100% Offline-First",
+          badgeColor: "bg-amber-100 text-amber-700 border-amber-200",
+          icon: Zap,
+          sections: [
+            {
+              title: "1. 0ms Touch POS (Zero Latency)",
+              description:
+                "Powered by our local database engine (IndexedDB / Dexie), every item tap and checkout executes in 0 milliseconds. The app never depends on a remote server to complete a sale.",
+              visualType: "pos",
+              tips: [
+                "Works with zero active Internet connection.",
+                "Supports held tickets (Hold / Resume table orders).",
+              ],
+            },
+            {
+              title: "2. Receipt Printing & Cash Closing (Z-Report)",
+              description:
+                "Print receipts on 58mm or 80mm thermal printers (Bluetooth, USB, Network) or share digital receipts directly. At end of day, run your cash closing with automatic cash counting comparison.",
+            },
+            {
+              title: "3. Automatic Cloud Sync",
+              description:
+                "As soon as your phone or computer reconnects to Wi-Fi or 3G/4G, the sync queue silently backs up all transactions to the encrypted Cloud.",
+            },
+          ],
+        },
+        {
+          id: "step-5",
+          stepNumber: "05",
+          title: "Debt Ledger & WhatsApp Reminders",
+          shortDesc: "Record customer credit and recover unpaid balances with 1-click WhatsApp reminders.",
+          badge: "Debt Recovery",
+          badgeColor: "bg-green-100 text-green-700 border-green-200",
+          icon: MessageCircle,
+          sections: [
+            {
+              title: "1. Recording a Credit Sale",
+              description:
+                "At checkout, select 'Debt / Credit', pick an existing customer or create one in seconds with their phone number. The balance due updates immediately.",
+              visualType: "whatsapp",
+            },
+            {
+              title: "2. 1-Click Custom WhatsApp Reminder",
+              description:
+                "Open the Debt Ledger and tap the WhatsApp icon next to a customer. Kuettu automatically drafts a ready-to-send message with their exact balance and confirmation details.",
+              tips: [
+                "Three templates available: Polite Reminder, Standard Follow-up, or Urgent Notice.",
+                "Reduces unpaid balances by over 40% within the first month.",
+              ],
+            },
+          ],
+        },
+        {
+          id: "step-6",
+          stepNumber: "06",
+          title: "Plans & Mobile Money Payment (PawaPay)",
+          shortDesc: "Activate your subscription in seconds via Vodacom M-Pesa, Airtel, Orange, MTN, or Wave.",
+          badge: "Instant Activation",
+          badgeColor: "bg-blue-100 text-blue-700 border-blue-200",
+          icon: CreditCard,
+          sections: [
+            {
+              title: "1. Choose the Right Plan for Your Store",
+              description:
+                "Browse plans in 'Subscription / Billing': discover Starter, Pro, or Multi-Store plans tailored to your team size.",
+              visualType: "payment",
+              details: [
+                { label: "Starter Plan", value: "1 Register, Unlimited Products, Offline Sales, Receipts" },
+                { label: "Pro Plan (Recommended)", value: "Multi-cashier PINs, Debt Ledger, WhatsApp, Analytics" },
+                { label: "Business Plan", value: "Multi-store, Stock Transfers, Owner Super-Admin" },
+              ],
+            },
+            {
+              title: "2. Step-by-Step Mobile Money Checkout",
+              description: "Through our certified PawaPay gateway, pay directly from your mobile phone:",
+              tips: [
+                "Step A: Click 'Subscribe' on your chosen plan.",
+                "Step B: Select your carrier (Vodacom M-Pesa, Airtel Money, Orange Money, Afrimoney, Wave, MTN).",
+                "Step C: Enter your payment phone number and confirm.",
+                "Step D: A USSD prompt appears immediately on your phone.",
+                "Step E: Enter your Mobile Money PIN on your handset.",
+                "Step F: Your GlobalPOS account is unlocked instantly for 30 days (or 1 year).",
+              ],
+            },
+            {
+              title: "3. Automatic Invoices & Renewal",
+              description:
+                "Receive a downloadable PDF subscription receipt and a discreet email/SMS reminder 3 days before renewal.",
+            },
+          ],
+        },
+        {
+          id: "step-7",
+          stepNumber: "07",
+          title: "Affiliate Program & Self-Funding",
+          shortDesc: "Refer fellow merchants to GlobalPOS and earn up to 6 months of free subscription.",
+          badge: "Earn Free Months",
+          badgeColor: "bg-amber-100 text-amber-800 border-amber-200",
+          icon: Gift,
+          sections: [
+            {
+              title: "1. Get Your Referral Link & Code",
+              description:
+                "Go to 'Affiliate Program' in your dashboard. Copy your unique link or share it directly on WhatsApp or Facebook.",
+              visualType: "affiliate",
+            },
+            {
+              title: "2. Gamified Reward Tiers",
+              description: "Each merchant who signs up with your code levels up your rank and unlocks automatic rewards:",
+              details: [
+                { label: "🥉 Bronze Tier (10 referrals)", value: "15 Free Days of PRO Plan to boost your business" },
+                { label: "🥈 Silver Tier (20 referrals)", value: "1 Free Month every quarter" },
+                { label: "🥇 Gold Tier (40 referrals)", value: "6 Free Months unlocked from the 30th referral" },
+                { label: "💎 Platinum Tier (41+ referrals)", value: "100% Free for Life + 10% cash commission per payment" },
+              ],
+            },
+          ],
+        },
+      ]
+    : [
   {
     id: "step-1",
     stepNumber: "01",
@@ -281,7 +505,31 @@ const GUIDE_STEPS: GuideStep[] = [
   },
 ];
 
-const FAQS = [
+const getGuideFaqs = (isEn: boolean) =>
+  isEn
+    ? [
+        {
+          q: "What happens if I lose Internet connection during a sale?",
+          a: "Nothing stops! Kuettu Global POS records every sale, payment, and stock update locally in your browser or mobile app. You keep checking out customers at 0ms. As soon as connectivity returns, data syncs to the Cloud automatically.",
+        },
+        {
+          q: "How do cashiers log in without seeing my profit margins?",
+          a: "Each cashier has a 4-digit PIN code. When they enter their PIN, they only see the POS screen to add items and check out. Your purchase prices, profit margins, total revenue, and treasury reports stay hidden.",
+        },
+        {
+          q: "Which Mobile Money operators are accepted for plan payments?",
+          a: "We accept Vodacom M-Pesa, Airtel Money, Orange Money, and Afrimoney in DRC, plus Wave, MTN Mobile Money, Moov, and Orange Money across West Africa via our certified PawaPay gateway.",
+        },
+        {
+          q: "Is my data safe if my phone or computer is lost or stolen?",
+          a: "Yes. All synced data is stored securely and encrypted on our Cloud servers. Simply open Kuettu Global POS on any new device and log in with your credentials to restore all inventory, sales, and customers.",
+        },
+        {
+          q: "Can I test the app before paying for a plan?",
+          a: "Absolutely! Upon signing up, you get a free trial period with all features unlocked to set up your store and test checkout.",
+        },
+      ]
+    : [
   {
     q: "Que se passe-t-il si je perds ma connexion Internet pendant une vente ?",
     a: "Rien ne s'arrête ! Kuettu Global POS enregistre chaque vente, encaissement et modification de stock localement dans votre navigateur ou application mobile. Vous continuez à encaisser vos clients normalement à 0ms. Dès que la connexion revient, les données sont envoyées au Cloud sans que vous n'ayez rien à faire.",
@@ -305,10 +553,13 @@ const FAQS = [
 ];
 
 export default function GuidePage() {
+  const { t, isEn } = useLanguage();
   const [activeStepId, setActiveStepId] = useState<string>("step-1");
   const [searchQuery, setSearchQuery] = useState("");
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
 
+  const GUIDE_STEPS = getGuideSteps(isEn);
+  const FAQS = getGuideFaqs(isEn);
   const activeStep = GUIDE_STEPS.find((s) => s.id === activeStepId) || GUIDE_STEPS[0];
 
   const filteredSteps = GUIDE_STEPS.filter(
@@ -331,33 +582,35 @@ export default function GuidePage() {
           {/* Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold mb-4 shadow-xs">
             <BookOpen className="w-3.5 h-3.5 text-blue-600" />
-            <span>Guide Officiel & Tutoriel Pas-à-Pas</span>
+            <span>{t("Guide Officiel & Tutoriel Pas-à-Pas", "Official Guide & Step-by-Step Tutorial")}</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight max-w-4xl mx-auto">
-            Maîtrisez votre Commerce de A à Z : <br className="hidden sm:inline" />
+            {t("Maîtrisez votre Commerce de A à Z :", "Master Your Business from A to Z:")} <br className="hidden sm:inline" />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-600">
-              De l'Onboarding au Paiement Mobile Money
+              {t("De l'Onboarding au Paiement Mobile Money", "From Onboarding to Mobile Money Checkout")}
             </span>
           </h1>
 
           <p className="mt-4 text-sm sm:text-base text-slate-600 max-w-3xl mx-auto leading-relaxed">
-            Découvrez comment configurer votre boutique, sécuriser vos caisses avec des codes PIN, encaisser à 0ms
-            hors-ligne, relancer vos clients endettés par WhatsApp et souscrire à votre forfait en quelques secondes.
+            {t(
+              "Découvrez comment configurer votre boutique, sécuriser vos caisses avec des codes PIN, encaisser à 0ms hors-ligne, relancer vos clients endettés par WhatsApp et souscrire à votre forfait en quelques secondes.",
+              "Learn how to set up your store, secure registers with PIN codes, check out at 0ms offline, remind debtors via WhatsApp, and subscribe to your plan in seconds."
+            )}
           </p>
 
           {/* Quick Metrics Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto mt-8">
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 text-center shadow-xs">
               <div className="text-blue-600 font-extrabold text-lg">⚡ 5 Min</div>
-              <div className="text-xs font-semibold text-slate-700">Prise en main</div>
-              <div className="text-[10px] text-slate-400">Configuration éclair</div>
+              <div className="text-xs font-semibold text-slate-700">{t("Prise en main", "Quick Setup")}</div>
+              <div className="text-[10px] text-slate-400">{t("Configuration éclair", "Lightning setup")}</div>
             </div>
 
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 text-center shadow-xs">
               <div className="text-emerald-600 font-extrabold text-lg">🔌 100% Offline</div>
-              <div className="text-xs font-semibold text-slate-700">Mode Hors-Ligne</div>
-              <div className="text-[10px] text-slate-400">Zéro dépendance net</div>
+              <div className="text-xs font-semibold text-slate-700">{t("Mode Hors-Ligne", "Offline Mode")}</div>
+              <div className="text-[10px] text-slate-400">{t("Zéro dépendance net", "Zero net dependency")}</div>
             </div>
 
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 text-center shadow-xs">
@@ -367,9 +620,9 @@ export default function GuidePage() {
             </div>
 
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 text-center shadow-xs">
-              <div className="text-purple-600 font-extrabold text-lg">🎁 Affiliation</div>
-              <div className="text-xs font-semibold text-slate-700">Mois Gratuits</div>
-              <div className="text-[10px] text-slate-400">Jusqu'à 6 mois offerts</div>
+              <div className="text-purple-600 font-extrabold text-lg">{t("🎁 Affiliation", "🎁 Affiliate")}</div>
+              <div className="text-xs font-semibold text-slate-700">{t("Mois Gratuits", "Free Months")}</div>
+              <div className="text-[10px] text-slate-400">{t("Jusqu'à 6 mois offerts", "Up to 6 months free")}</div>
             </div>
           </div>
 
@@ -379,7 +632,7 @@ export default function GuidePage() {
               href="/auth/register"
               className="py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center gap-2 transition-all active:scale-95"
             >
-              <span>Créer mon Compte Gratuit</span>
+              <span>{t("Créer mon Compte Gratuit", "Create Free Account")}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
 
@@ -388,7 +641,7 @@ export default function GuidePage() {
               className="py-3 px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs border border-slate-200 shadow-xs flex items-center gap-2 transition-all active:scale-95"
             >
               <Store className="w-4 h-4 text-blue-600" />
-              <span>Ouvrir la Caisse Démo</span>
+              <span>{t("Ouvrir la Caisse Démo", "Open Demo POS")}</span>
             </Link>
 
             <Link
@@ -396,7 +649,7 @@ export default function GuidePage() {
               className="py-3 px-5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs border border-emerald-200 flex items-center gap-2 transition-all active:scale-95"
             >
               <CreditCard className="w-4 h-4 text-emerald-600" />
-              <span>Voir les Forfaits & Tarifs</span>
+              <span>{t("Voir les Forfaits & Tarifs", "View Plans & Pricing")}</span>
             </Link>
           </div>
         </div>
@@ -411,7 +664,7 @@ export default function GuidePage() {
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              Navigation Interactive (7 Étapes Clés)
+              {t("Navigation Interactive (7 Étapes Clés)", "Interactive Guide (7 Key Steps)")}
             </span>
           </div>
 
@@ -419,7 +672,7 @@ export default function GuidePage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Rechercher un sujet (PIN, Mobile Money, Dettes...)"
+              placeholder={t("Rechercher un sujet (PIN, Mobile Money, Dettes...)", "Search a topic (PIN, Mobile Money, Debts...)")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900"
@@ -431,7 +684,7 @@ export default function GuidePage() {
           {/* Left Column: Vertical Step Navigation */}
           <div className="lg:col-span-4 space-y-2 sticky top-24">
             <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-3 mb-2">
-              Étapes du Guide
+              {t("Étapes du Guide", "Guide Steps")}
             </div>
 
             {filteredSteps.map((step) => {
@@ -483,10 +736,13 @@ export default function GuidePage() {
             <div className="mt-6 p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200/80 shadow-xs">
               <div className="flex items-center gap-2 mb-2 text-emerald-800 font-bold text-xs">
                 <MessageCircle className="w-4 h-4 text-emerald-600" />
-                <span>Besoin d'aide immédiate ?</span>
+                <span>{t("Besoin d'aide immédiate ?", "Need immediate help?")}</span>
               </div>
               <p className="text-[11px] text-emerald-700/90 leading-relaxed mb-3">
-                Notre équipe de support technique vous assiste pas à pas pour la configuration de votre matériel et vos forfaits.
+                {t(
+                  "Notre équipe de support technique vous assiste pas à pas pour la configuration de votre matériel et vos forfaits.",
+                  "Our technical support team helps you step-by-step with hardware setup and subscription plans."
+                )}
               </p>
               <a
                 href="https://wa.me/243990387237?text=Bonjour%20Kuettu%20Global%20POS,%20j%27aimerais%20une%20assistance%20pas%20%C3%A0%20pas%20pour%20mon%20commerce."
@@ -495,7 +751,7 @@ export default function GuidePage() {
                 className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-xs transition-all"
               >
                 <PhoneCall className="w-3.5 h-3.5" />
-                <span>Contacter le Support WhatsApp</span>
+                <span>{t("Contacter le Support WhatsApp", "Contact WhatsApp Support")}</span>
               </a>
             </div>
           </div>
@@ -510,7 +766,7 @@ export default function GuidePage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-blue-600">ÉTAPE {activeStep.stepNumber}</span>
+                    <span className="text-xs font-mono font-bold text-blue-600">{t("ÉTAPE", "STEP")} {activeStep.stepNumber}</span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${activeStep.badgeColor}`}>
                       {activeStep.badge}
                     </span>
@@ -550,7 +806,7 @@ export default function GuidePage() {
                     <div className="bg-blue-50/70 border border-blue-100 rounded-2xl p-4 space-y-2">
                       <div className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Conseils & Astuces Pratiques</span>
+                        <span>{t("Conseils & Astuces Pratiques", "Practical Tips & Tricks")}</span>
                       </div>
                       <ul className="space-y-1.5 text-xs text-blue-800/90 pl-5 list-disc">
                         {sec.tips.map((tip, tIdx) => (
@@ -568,9 +824,9 @@ export default function GuidePage() {
                       <div className="flex items-center justify-between text-xs text-slate-400 border-b border-slate-800 pb-2">
                         <span className="flex items-center gap-1.5 text-slate-300 font-semibold">
                           <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>Simulation Verrouillage Caisse par Code PIN</span>
+                          <span>{t("Simulation Verrouillage Caisse par Code PIN", "POS PIN Lock Simulation")}</span>
                         </span>
-                        <span className="text-emerald-400 font-mono text-[10px]">Session Sécurisée</span>
+                        <span className="text-emerald-400 font-mono text-[10px]">{t("Session Sécurisée", "Secure Session")}</span>
                       </div>
 
                       <div className="flex flex-col sm:flex-row items-center gap-4 py-2">
@@ -585,7 +841,10 @@ export default function GuidePage() {
                           ))}
                         </div>
                         <div className="text-xs text-slate-300 leading-relaxed">
-                          Le caissier saisit son code à 4 chiffres (ex: <b>1234</b>) et accède directement à l'écran de vente sans dévoiler le mot de passe propriétaire.
+                          {t(
+                            <>Le caissier saisit son code à 4 chiffres (ex: <b>1234</b>) et accède directement à l&apos;écran de vente sans dévoiler le mot de passe propriétaire.</>,
+                            <>The cashier enters their 4-digit PIN (e.g., <b>1234</b>) and goes straight to the sales screen without ever seeing the owner password.</>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -596,22 +855,25 @@ export default function GuidePage() {
                       <div className="flex items-center justify-between text-xs border-b border-emerald-800/80 pb-2">
                         <span className="flex items-center gap-1.5 font-bold text-emerald-300">
                           <MessageCircle className="w-4 h-4 text-emerald-400" />
-                          <span>Aperçu Message WhatsApp Pré-rempli</span>
+                          <span>{t("Aperçu Message WhatsApp Pré-rempli", "Pre-filled WhatsApp Message Preview")}</span>
                         </span>
                         <span className="text-[10px] bg-emerald-800 text-emerald-200 px-2 py-0.5 rounded-full">
-                          1 Clic
+                          {t("1 Clic", "1 Click")}
                         </span>
                       </div>
 
                       <div className="bg-emerald-900/60 p-3.5 rounded-xl border border-emerald-700/60 font-sans text-xs space-y-2 text-emerald-100">
                         <p className="font-semibold text-emerald-200">
-                          Bonjour <b>M. Patrick</b>,
+                          {t(<>Bonjour <b>M. Patrick</b>,</>, <>Hello <b>Mr. Patrick</b>,</>)}
                         </p>
                         <p className="text-[11px] leading-relaxed text-emerald-200/90">
-                          Sauf erreur de notre part, votre solde débiteur auprès de notre établissement <b>Épicerie Centrale</b> est de <b>45 000 CDF</b> (Dette du 12/09/2026).
+                          {t(
+                            <>Sauf erreur de notre part, votre solde débiteur auprès de notre établissement <b>Épicerie Centrale</b> est de <b>45 000 CDF</b> (Dette du 12/09/2026).</>,
+                            <>According to our records, your outstanding balance with <b>Central Grocery</b> is <b>45,000 CDF</b> (Purchase on 12/09/2026).</>
+                          )}
                         </p>
                         <p className="text-[11px] text-emerald-300">
-                          Merci de régulariser par Cash ou Mobile Money. Cordialement !
+                          {t("Merci de régulariser par Cash ou Mobile Money. Cordialement !", "Please settle via Cash or Mobile Money. Thank you!")}
                         </p>
                       </div>
                     </div>
@@ -623,14 +885,14 @@ export default function GuidePage() {
                         <div>
                           <div className="text-xs font-bold text-white flex items-center gap-2">
                             <CreditCard className="w-4 h-4 text-blue-400" />
-                            <span>Parcours Paiement Mobile Money PawaPay</span>
+                            <span>{t("Parcours Paiement Mobile Money PawaPay", "PawaPay Mobile Money Checkout Flow")}</span>
                           </div>
                           <p className="text-[10px] text-slate-400 mt-0.5">
                             Vodacom M-Pesa • Airtel Money • Orange Money • Wave • MTN
                           </p>
                         </div>
                         <span className="text-xs font-mono font-bold bg-blue-500/20 text-blue-300 px-2.5 py-1 rounded-lg border border-blue-500/30">
-                          100% Automatisé
+                          {t("100% Automatisé", "100% Automated")}
                         </span>
                       </div>
 
@@ -639,9 +901,9 @@ export default function GuidePage() {
                           <div className="w-6 h-6 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs font-bold">
                             1
                           </div>
-                          <div className="text-xs font-bold text-white">Saisie Numéro</div>
+                          <div className="text-xs font-bold text-white">{t("Saisie Numéro", "Enter Phone")}</div>
                           <p className="text-[11px] text-slate-400 leading-normal">
-                            Choisissez votre plan et saisissez votre numéro Mobile Money.
+                            {t("Choisissez votre plan et saisissez votre numéro Mobile Money.", "Choose your plan and enter your Mobile Money number.")}
                           </p>
                         </div>
 
@@ -649,9 +911,9 @@ export default function GuidePage() {
                           <div className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">
                             2
                           </div>
-                          <div className="text-xs font-bold text-white">Validation USSD</div>
+                          <div className="text-xs font-bold text-white">{t("Validation USSD", "USSD Confirmation")}</div>
                           <p className="text-[11px] text-slate-400 leading-normal">
-                            Tapez votre code secret Mobile Money directement sur votre téléphone.
+                            {t("Tapez votre code secret Mobile Money directement sur votre téléphone.", "Enter your Mobile Money PIN directly on your phone.")}
                           </p>
                         </div>
 
@@ -659,9 +921,9 @@ export default function GuidePage() {
                           <div className="w-6 h-6 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center text-xs font-bold">
                             3
                           </div>
-                          <div className="text-xs font-bold text-white">Activation Directe</div>
+                          <div className="text-xs font-bold text-white">{t("Activation Directe", "Instant Activation")}</div>
                           <p className="text-[11px] text-slate-400 leading-normal">
-                            Le compte est prolongé instantanément pour 30 jours sans attente.
+                            {t("Le compte est prolongé instantanément pour 30 jours sans attente.", "Your account is extended immediately for 30 days with zero wait.")}
                           </p>
                         </div>
                       </div>
@@ -673,13 +935,13 @@ export default function GuidePage() {
                       <div className="flex items-center justify-between text-xs border-b border-amber-200 pb-2">
                         <span className="font-bold text-amber-900 flex items-center gap-1.5">
                           <Gift className="w-4 h-4 text-amber-600" />
-                          <span>Tableau des Récompenses Gamifiées (Affiliation)</span>
+                          <span>{t("Tableau des Récompenses Gamifiées (Affiliation)", "Gamified Affiliate Rewards Table")}</span>
                         </span>
                         <Link
                           href="/affiliate"
                           className="text-[10px] font-bold text-amber-700 hover:text-amber-900 flex items-center gap-0.5 underline"
                         >
-                          <span>Voir mon Espace Affilié</span>
+                          <span>{t("Voir mon Espace Affilié", "Open Affiliate Portal")}</span>
                           <ExternalLink className="w-3 h-3" />
                         </Link>
                       </div>
@@ -687,25 +949,25 @@ export default function GuidePage() {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
                         <div className="bg-white p-2.5 rounded-xl border border-amber-200">
                           <div className="text-[10px] font-bold text-amber-700">BRONZE</div>
-                          <div className="font-extrabold text-slate-900 mt-0.5">10 filleuls</div>
-                          <div className="text-[10px] text-emerald-700 font-semibold mt-1">🎁 15j Plan Pro</div>
+                          <div className="font-extrabold text-slate-900 mt-0.5">{t("10 filleuls", "10 referrals")}</div>
+                          <div className="text-[10px] text-emerald-700 font-semibold mt-1">{t("🎁 15j Plan Pro", "🎁 15d Pro Plan")}</div>
                         </div>
 
                         <div className="bg-white p-2.5 rounded-xl border border-amber-200">
-                          <div className="text-[10px] font-bold text-slate-600">ARGENT</div>
-                          <div className="font-extrabold text-slate-900 mt-0.5">20 filleuls</div>
-                          <div className="text-[10px] text-emerald-700 font-semibold mt-1">🎁 1 mois/trimestre</div>
+                          <div className="text-[10px] font-bold text-slate-600">{t("ARGENT", "SILVER")}</div>
+                          <div className="font-extrabold text-slate-900 mt-0.5">{t("20 filleuls", "20 referrals")}</div>
+                          <div className="text-[10px] text-emerald-700 font-semibold mt-1">{t("🎁 1 mois/trimestre", "🎁 1 mo/quarter")}</div>
                         </div>
 
                         <div className="bg-white p-2.5 rounded-xl border border-amber-200">
-                          <div className="text-[10px] font-bold text-amber-600">OR</div>
-                          <div className="font-extrabold text-slate-900 mt-0.5">40 filleuls</div>
-                          <div className="text-[10px] text-emerald-700 font-semibold mt-1">🎁 6 mois gratuits</div>
+                          <div className="text-[10px] font-bold text-amber-600">{t("OR", "GOLD")}</div>
+                          <div className="font-extrabold text-slate-900 mt-0.5">{t("40 filleuls", "40 referrals")}</div>
+                          <div className="text-[10px] text-emerald-700 font-semibold mt-1">{t("🎁 6 mois gratuits", "🎁 6 free months")}</div>
                         </div>
 
                         <div className="bg-white p-2.5 rounded-xl border border-amber-200">
-                          <div className="text-[10px] font-bold text-purple-600">PLATINE</div>
-                          <div className="font-extrabold text-slate-900 mt-0.5">41+ filleuls</div>
+                          <div className="text-[10px] font-bold text-purple-600">{t("PLATINE", "PLATINUM")}</div>
+                          <div className="font-extrabold text-slate-900 mt-0.5">{t("41+ filleuls", "41+ referrals")}</div>
                           <div className="text-[10px] text-emerald-700 font-semibold mt-1">🎁 100% Free + 10% Cash</div>
                         </div>
                       </div>
@@ -730,7 +992,7 @@ export default function GuidePage() {
                         className="py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer"
                       >
                         <ChevronRight className="w-4 h-4 rotate-180" />
-                        <span>Précédent : {prevStep.title}</span>
+                        <span>{t("Précédent :", "Previous:")} {prevStep.title}</span>
                       </button>
                     ) : (
                       <div />
@@ -741,7 +1003,7 @@ export default function GuidePage() {
                         onClick={() => setActiveStepId(nextStep.id)}
                         className="py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer"
                       >
-                        <span>Suivant : {nextStep.title}</span>
+                        <span>{t("Suivant :", "Next:")} {nextStep.title}</span>
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     ) : (
@@ -749,7 +1011,7 @@ export default function GuidePage() {
                         href="/auth/register"
                         className="py-2.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all"
                       >
-                        <span>Prêt ? Créer mon compte maintenant</span>
+                        <span>{t("Prêt ? Créer mon compte maintenant", "Ready? Create my account now")}</span>
                         <ArrowRight className="w-4 h-4" />
                       </Link>
                     )}
@@ -768,11 +1030,11 @@ export default function GuidePage() {
         <div className="text-center max-w-2xl mx-auto mb-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold mb-2">
             <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
-            <span>Foire Aux Questions</span>
+            <span>{t("Foire Aux Questions", "Frequently Asked Questions")}</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-slate-900">Questions Fréquentes sur le Guide</h2>
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900">{t("Questions Fréquentes sur le Guide", "Guide Frequently Asked Questions")}</h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-2">
-            Tout ce que vous devez savoir pour démarrer sereinement et gérer votre commerce sans tracas.
+            {t("Tout ce que vous devez savoir pour démarrer sereinement et gérer votre commerce sans tracas.", "Everything you need to know to get started smoothly and run your store stress-free.")}
           </p>
         </div>
 
@@ -813,14 +1075,16 @@ export default function GuidePage() {
         <div className="bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-950 rounded-3xl p-8 sm:p-12 text-white shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8 border border-slate-800">
           <div className="max-w-xl space-y-3 text-center md:text-left">
             <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold border border-blue-500/30">
-              Commencez en 2 Minutes
+              {t("Commencez en 2 Minutes", "Start in 2 Minutes")}
             </span>
             <h3 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-              Prêt à transformer la gestion de votre boutique ?
+              {t("Prêt à transformer la gestion de votre boutique ?", "Ready to transform your store management?")}
             </h3>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Rejoignez plus de 1 200 commerçants qui ont éliminé les erreurs de caisse et boosté leurs encaissements avec
-              Kuettu Global POS.
+              {t(
+                "Rejoignez plus de 1 200 commerçants qui ont éliminé les erreurs de caisse et boosté leurs encaissements avec Kuettu Global POS.",
+                "Join over 1,200 merchants who eliminated cash errors and boosted their collections with Kuettu Global POS."
+              )}
             </p>
           </div>
 
@@ -829,7 +1093,7 @@ export default function GuidePage() {
               href="/auth/register"
               className="py-3.5 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-lg shadow-emerald-950 flex items-center justify-center gap-2 transition-all active:scale-95"
             >
-              <span>Créer mon Compte Gratuit</span>
+              <span>{t("Créer mon Compte Gratuit", "Create Free Account")}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
 
@@ -838,7 +1102,7 @@ export default function GuidePage() {
               className="py-3.5 px-6 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 flex items-center justify-center gap-2 transition-all active:scale-95"
             >
               <CreditCard className="w-4 h-4 text-blue-400" />
-              <span>Voir les Forfaits</span>
+              <span>{t("Voir les Forfaits", "View Plans")}</span>
             </Link>
           </div>
         </div>

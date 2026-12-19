@@ -6,6 +6,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, processDebtRepayment, DEFAULT_STORE_ID, generateUUID, enqueueSync } from "@/lib/db/dexie-db";
 import { useSync } from "@/lib/sync/sync-context";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { PinLockScreen } from "@/components/auth/pin-lock-screen";
 import { UpgradePromptModal } from "@/components/plans/upgrade-prompt-modal";
 import ExportReportModal from "@/components/reports/export-report-modal";
@@ -35,6 +36,7 @@ import {
 export default function DebtsPage() {
   const { user, tenant, store: authStore, isAuthenticated, isLoading, isWaiter, plan, canAccess } = useAuth();
   const { formatMoney, currency } = useSync();
+  const { t, isEn } = useLanguage();
 
   const currentStoreId = authStore?.id || DEFAULT_STORE_ID;
   const currentTenantId = tenant?.id;
@@ -108,14 +110,14 @@ export default function DebtsPage() {
       <div className="flex-1 flex items-center justify-center bg-slate-100">
         <div className="text-center text-slate-400">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Chargement du carnet de dettes...</p>
+          <p className="text-xs">{t("Chargement du carnet de dettes...", "Loading debt ledger...")}</p>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Carnet de Dettes Verrouillé" />;
+    return <PinLockScreen title={t("Carnet de Dettes Verrouillé", "Debt Ledger Locked")} />;
   }
 
   const handleOpenAddCustomer = () => {
@@ -150,7 +152,7 @@ export default function DebtsPage() {
 
       setSelectedCustomerForPayment(null);
     } catch (err: any) {
-      alert("Erreur lors de l'encaissement: " + err.message);
+      alert(t("Erreur lors de l'encaissement: ", "Payment error: ") + err.message);
     } finally {
       setIsSubmittingRepayment(false);
     }
@@ -195,19 +197,25 @@ export default function DebtsPage() {
   };
 
   const buildWhatsAppMessage = (cust: Customer, template: "courteous" | "urgent" | "mobile_money") => {
-    const storeName = authStore?.name || tenant?.name || "Boutique";
-    const storePhone = authStore?.phone || tenant?.phone || "notre numéro";
+    const storeName = authStore?.name || tenant?.name || t("Boutique", "Store");
+    const storePhone = authStore?.phone || tenant?.phone || t("notre numéro", "our number");
 
     if (template === "urgent") {
-      return `⚠️ *RAPPEL IMPORTANT - ${storeName}*\n\nBonjour ${cust.name},\n\nNous constatons que votre solde débiteur de *${formatMoney(cust.currentDebtBalance)}* est toujours en attente de régularisation.\n\nMerci de bien vouloir passer à la boutique ou effectuer un virement pour solder votre compte sans délai.\n\nCordialement,\n${storeName}`;
+      return isEn
+        ? `⚠️ *IMPORTANT REMINDER - ${storeName}*\n\nHello ${cust.name},\n\nWe notice that your outstanding balance of *${formatMoney(cust.currentDebtBalance)}* is still pending.\n\nPlease visit the store or make a payment to settle your account promptly.\n\nBest regards,\n${storeName}`
+        : `⚠️ *RAPPEL IMPORTANT - ${storeName}*\n\nBonjour ${cust.name},\n\nNous constatons que votre solde débiteur de *${formatMoney(cust.currentDebtBalance)}* est toujours en attente de régularisation.\n\nMerci de bien vouloir passer à la boutique ou effectuer un virement pour solder votre compte sans délai.\n\nCordialement,\n${storeName}`;
     }
 
     if (template === "mobile_money") {
-      return `📱 *PAIEMENT MOBILE MONEY - ${storeName}*\n\nBonjour ${cust.name},\n\nVotre solde restant s'élève à *${formatMoney(cust.currentDebtBalance)}*.\n\nVous pouvez effectuer votre règlement directement par Mobile Money (M-Pesa / Airtel / Orange) au numéro de la boutique : *${storePhone}*.\n\nMerci pour votre confiance !`;
+      return isEn
+        ? `📱 *MOBILE MONEY PAYMENT - ${storeName}*\n\nHello ${cust.name},\n\nYour remaining balance is *${formatMoney(cust.currentDebtBalance)}*.\n\nYou can pay directly via Mobile Money (M-Pesa / Airtel / Orange) to the store number: *${storePhone}*.\n\nThank you for your business!`
+        : `📱 *PAIEMENT MOBILE MONEY - ${storeName}*\n\nBonjour ${cust.name},\n\nVotre solde restant s'élève à *${formatMoney(cust.currentDebtBalance)}*.\n\nVous pouvez effectuer votre règlement directement par Mobile Money (M-Pesa / Airtel / Orange) au numéro de la boutique : *${storePhone}*.\n\nMerci pour votre confiance !`;
     }
 
     // Default courteous
-    return `Bonjour ${cust.name},\n\nSauf erreur de notre part, votre solde débiteur à la *${storeName}* s'élève à *${formatMoney(cust.currentDebtBalance)}*.\n\nMerci de bien vouloir passer régulariser votre compte dès que possible.\n\nCordialement,\n${storeName}`;
+    return isEn
+      ? `Hello ${cust.name},\n\nAccording to our records, your outstanding balance at *${storeName}* is *${formatMoney(cust.currentDebtBalance)}*.\n\nPlease stop by to settle your account at your earliest convenience.\n\nBest regards,\n${storeName}`
+      : `Bonjour ${cust.name},\n\nSauf erreur de notre part, votre solde débiteur à la *${storeName}* s'élève à *${formatMoney(cust.currentDebtBalance)}*.\n\nMerci de bien vouloir passer régulariser votre compte dès que possible.\n\nCordialement,\n${storeName}`;
   };
 
   const getWhatsAppLink = (cust: Customer, template: "courteous" | "urgent" | "mobile_money") => {
@@ -217,7 +225,7 @@ export default function DebtsPage() {
   };
 
   if (!isAuthenticated) {
-    return <PinLockScreen title="Carnet de Dettes Verrouillé" />;
+    return <PinLockScreen title={t("Carnet de Dettes Verrouillé", "Debt Ledger Locked")} />;
   }
 
   if (isWaiter) {
@@ -227,15 +235,15 @@ export default function DebtsPage() {
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Accès Restreint</h3>
+          <h3 className="text-base font-bold text-slate-900">{t("Accès Restreint", "Restricted Access")}</h3>
           <p className="text-xs text-slate-500">
-            Le carnet de dettes et le recouvrement sont réservés aux caissiers et gérants.
+            {t("Le carnet de dettes et le recouvrement sont réservés aux caissiers et gérants.", "The debt ledger and collections are restricted to cashiers and managers.")}
           </p>
           <Link
             href="/pos"
             className="inline-block py-2.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all"
           >
-            Retourner à la Caisse
+            {t("Retourner à la Caisse", "Back to POS")}
           </Link>
         </div>
       </div>
@@ -249,28 +257,30 @@ export default function DebtsPage() {
         <div className="bg-gradient-to-br from-rose-500 to-red-600 rounded-3xl p-4 sm:p-5 text-white shadow-lg shadow-rose-500/20">
           <div className="flex items-center justify-between opacity-90 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">
-              Total des Créances en cours
+              {t("Total des Créances en cours", "Total Outstanding Receivables")}
             </span>
             <Wallet className="w-5 h-5" />
           </div>
           <div className="text-2xl sm:text-3xl font-black">
             {formatMoney(totalOutstandingDebt)}
           </div>
-          <p className="text-xs text-rose-100 mt-1">À recouvrer auprès des clients</p>
+          <p className="text-xs text-rose-100 mt-1">{t("À recouvrer auprès des clients", "To be collected from customers")}</p>
         </div>
 
         <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">
-              Débiteurs Actifs
+              {t("Débiteurs Actifs", "Active Debtors")}
             </span>
             <Users className="w-5 h-5 text-amber-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-slate-900">
-            {activeDebtorsCount} <span className="text-sm font-normal text-slate-500">clients</span>
+            {activeDebtorsCount} <span className="text-sm font-normal text-slate-500">{t("clients", "customers")}</span>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            {plan === "FREE" ? `Forfait Gratuit : ${customers.length}/5 clients max` : "Clients ayant un solde débiteur > 0"}
+            {plan === "FREE"
+              ? t(`Forfait Gratuit : ${customers.length}/5 clients max`, `Free Plan: ${customers.length}/5 customers max`)
+              : t("Clients ayant un solde débiteur > 0", "Customers with balance due > 0")}
           </p>
         </div>
 
@@ -280,16 +290,16 @@ export default function DebtsPage() {
             className="w-full py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition-all touch-press"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Nouveau Débiteur / Client</span>
+            <span>{t("Nouveau Débiteur / Client", "New Debtor / Customer")}</span>
           </button>
           <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
-            <span>Enregistrer une dette ou créer un compte</span>
+            <span>{t("Enregistrer une dette ou créer un compte", "Record a debt or create an account")}</span>
             {canAccess("canExportReports") && (
               <button
                 onClick={() => setIsExportModalOpen(true)}
                 className="text-indigo-600 font-bold hover:underline"
               >
-                • Exporter Excel
+                {t("• Exporter Excel", "• Export Excel")}
               </button>
             )}
           </div>
@@ -302,7 +312,7 @@ export default function DebtsPage() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Rechercher par nom ou numéro WhatsApp..."
+            placeholder={t("Rechercher par nom ou numéro WhatsApp...", "Search by name or WhatsApp number...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
@@ -318,7 +328,7 @@ export default function DebtsPage() {
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Débiteurs ({activeDebtorsCount})
+            {t("Débiteurs", "Debtors")} ({activeDebtorsCount})
           </button>
           <button
             onClick={() => setFilterType("all")}
@@ -328,7 +338,7 @@ export default function DebtsPage() {
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Tous ({customers.length})
+            {t("Tous", "All")} ({customers.length})
           </button>
           <button
             onClick={() => setFilterType("cleared")}
@@ -338,7 +348,7 @@ export default function DebtsPage() {
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Soldés ({customers.length - activeDebtorsCount})
+            {t("Soldés", "Cleared")} ({customers.length - activeDebtorsCount})
           </button>
         </div>
       </div>
@@ -348,8 +358,8 @@ export default function DebtsPage() {
         {filteredCustomers.length === 0 ? (
           <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center text-slate-400">
             <BookOpen className="w-12 h-12 stroke-1 text-slate-300 mx-auto mb-2" />
-            <p className="text-base font-semibold text-slate-700">Aucun client dans ce filtre</p>
-            <p className="text-xs text-slate-400 mt-1">Tous les comptes sont à jour ou aucun client n'a été créé</p>
+            <p className="text-base font-semibold text-slate-700">{t("Aucun client dans ce filtre", "No customers in this filter")}</p>
+            <p className="text-xs text-slate-400 mt-1">{t("Tous les comptes sont à jour ou aucun client n'a été créé", "All accounts are settled or no customers have been created")}</p>
           </div>
         ) : (
           <>
@@ -373,7 +383,7 @@ export default function DebtsPage() {
                             <span>{cust.phone}</span>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400 italic">Pas de numéro</span>
+                          <span className="text-[11px] text-slate-400 italic">{t("Pas de numéro", "No phone number")}</span>
                         )}
                       </div>
 
@@ -384,7 +394,7 @@ export default function DebtsPage() {
                             : "bg-blue-100 text-blue-800"
                         }`}
                       >
-                        {hasDebt ? formatMoney(cust.currentDebtBalance) : "À jour"}
+                        {hasDebt ? formatMoney(cust.currentDebtBalance) : t("À jour", "Cleared")}
                       </span>
                     </div>
 
@@ -396,24 +406,24 @@ export default function DebtsPage() {
                             className="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm touch-press"
                           >
                             <Coins className="w-3.5 h-3.5" />
-                            <span>Encaisser</span>
+                            <span>{t("Encaisser", "Collect")}</span>
                           </button>
 
                           {cust.phone && (
                             <button
                               onClick={() => setSelectedCustomerForWhatsApp(cust)}
                               className="py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-bold text-xs flex items-center justify-center gap-1.5 touch-press"
-                              title="Relancer par WhatsApp"
+                              title={t("Relancer par WhatsApp", "Remind via WhatsApp")}
                             >
                               <MessageCircle className="w-3.5 h-3.5 text-blue-600" />
-                              <span>Relancer</span>
+                              <span>{t("Relancer", "Remind")}</span>
                             </button>
                           )}
                         </>
                       ) : (
                         <div className="w-full text-center text-xs text-blue-600 font-semibold py-1 flex items-center justify-center gap-1">
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Compte régularisé</span>
+                          <span>{t("Compte régularisé", "Account settled")}</span>
                         </div>
                       )}
                     </div>
@@ -449,8 +459,8 @@ export default function DebtsPage() {
                   <MessageCircle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-slate-900 text-base">Relance WhatsApp Client</h3>
-                  <p className="text-xs text-slate-500">Destinataire : <b className="text-slate-800">{selectedCustomerForWhatsApp.name}</b></p>
+                  <h3 className="font-extrabold text-slate-900 text-base">{t("Relance WhatsApp Client", "Customer WhatsApp Reminder")}</h3>
+                  <p className="text-xs text-slate-500">{t("Destinataire :", "Recipient:")} <b className="text-slate-800">{selectedCustomerForWhatsApp.name}</b></p>
                 </div>
               </div>
               <button
@@ -464,13 +474,13 @@ export default function DebtsPage() {
             {/* Template selector */}
             <div className="mb-4">
               <label className="text-xs font-semibold text-slate-700 block mb-2">
-                Choisissez le Modèle de Relance :
+                {t("Choisissez le Modèle de Relance :", "Choose Reminder Template:")}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { id: "courteous", label: "Amical / Courtois", badge: "Standard" },
-                  { id: "urgent", label: "Rappel Urgent", badge: "Retard" },
-                  { id: "mobile_money", label: "Paiement Mobile Money", badge: "Direct" },
+                  { id: "courteous", label: t("Amical / Courtois", "Polite / Friendly"), badge: "Standard" },
+                  { id: "urgent", label: t("Rappel Urgent", "Urgent Notice"), badge: t("Retard", "Overdue") },
+                  { id: "mobile_money", label: t("Paiement Mobile Money", "Mobile Money Pay"), badge: "Direct" },
                 ].map((tpl) => (
                   <button
                     key={tpl.id}
@@ -500,7 +510,7 @@ export default function DebtsPage() {
                 onClick={() => setSelectedCustomerForWhatsApp(null)}
                 className="flex-1 py-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
-                Annuler
+                {t("Annuler", "Cancel")}
               </button>
               <a
                 href={getWhatsAppLink(selectedCustomerForWhatsApp, whatsAppTemplateType)}
@@ -510,7 +520,7 @@ export default function DebtsPage() {
                 className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20 touch-press"
               >
                 <Send className="w-4 h-4" />
-                <span>Ouvrir WhatsApp</span>
+                <span>{t("Ouvrir WhatsApp", "Open WhatsApp")}</span>
               </a>
             </div>
           </div>
@@ -526,9 +536,9 @@ export default function DebtsPage() {
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Encaisser un Remboursement</h3>
+                <h3 className="font-bold text-slate-900 text-base">{t("Encaisser un Remboursement", "Collect Repayment")}</h3>
                 <p className="text-xs text-slate-500">
-                  Client : <span className="font-semibold text-slate-800">{selectedCustomerForPayment.name}</span>
+                  {t("Client :", "Customer:")} <span className="font-semibold text-slate-800">{selectedCustomerForPayment.name}</span>
                 </p>
               </div>
               <button
@@ -541,7 +551,7 @@ export default function DebtsPage() {
             </div>
 
             <div className="bg-rose-50 rounded-2xl p-3 border border-rose-200 mb-4 flex items-center justify-between">
-              <span className="text-xs font-semibold text-rose-800">Dette totale en cours :</span>
+              <span className="text-xs font-semibold text-rose-800">{t("Dette totale en cours :", "Total debt due:")}</span>
               <span className="text-base font-black text-rose-700">
                 {formatMoney(selectedCustomerForPayment.currentDebtBalance)}
               </span>
@@ -549,7 +559,7 @@ export default function DebtsPage() {
 
             <div className="mb-4">
               <label className="text-xs font-semibold text-slate-600 block mb-1.5">
-                Montant versé aujourd'hui ({currency}) *
+                {t("Montant versé aujourd'hui", "Amount paid today")} ({currency}) *
               </label>
               <input
                 type="number"
@@ -567,7 +577,7 @@ export default function DebtsPage() {
                   onClick={() => setRepayAmount(selectedCustomerForPayment.currentDebtBalance)}
                   className="px-2.5 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-lg"
                 >
-                  Solder tout ({formatMoney(selectedCustomerForPayment.currentDebtBalance)})
+                  {t("Solder tout", "Pay full balance")} ({formatMoney(selectedCustomerForPayment.currentDebtBalance)})
                 </button>
                 {selectedCustomerForPayment.currentDebtBalance > 2000 && (
                   <button
@@ -583,11 +593,11 @@ export default function DebtsPage() {
 
             <div className="mb-4">
               <label className="text-xs font-semibold text-slate-600 block mb-1.5">
-                Mode de Réception
+                {t("Mode de Réception", "Payment Method")}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { id: "CASH", label: "Espèces" },
+                  { id: "CASH", label: t("Espèces", "Cash") },
                   { id: "MPESA", label: "M-Pesa" },
                   { id: "AIRTEL_MONEY", label: "Airtel" },
                   { id: "ORANGE_MONEY", label: "Orange" },
@@ -618,7 +628,7 @@ export default function DebtsPage() {
               className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 touch-press disabled:bg-slate-300"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Confirmer l'encaissement de {formatMoney(repayAmount)}</span>
+              <span>{t("Confirmer l'encaissement de", "Confirm payment of")} {formatMoney(repayAmount)}</span>
             </button>
           </form>
         </div>
@@ -632,7 +642,7 @@ export default function DebtsPage() {
             className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-100"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <h3 className="font-bold text-slate-900 text-base">Nouveau Débiteur / Client</h3>
+              <h3 className="font-bold text-slate-900 text-base">{t("Nouveau Débiteur / Client", "New Debtor / Customer")}</h3>
               <button
                 type="button"
                 onClick={() => setIsNewCustomerModalOpen(false)}
@@ -645,12 +655,12 @@ export default function DebtsPage() {
             <div className="space-y-3 mb-4">
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Nom & Prénom / Surnom *
+                  {t("Nom & Prénom / Surnom *", "Full Name / Nickname *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="ex: Trésor Mbuyi"
+                  placeholder={t("ex: Trésor Mbuyi", "e.g. John Doe")}
                   value={newCustName}
                   onChange={(e) => setNewCustName(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -659,13 +669,13 @@ export default function DebtsPage() {
 
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Numéro WhatsApp (pour les relances)
+                  {t("Numéro WhatsApp (pour les relances)", "WhatsApp Number (for reminders)")}
                 </label>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="tel"
-                    placeholder="ex: +243 81 000 00 00"
+                    placeholder={t("ex: +243 81 000 00 00", "e.g. +243 81 000 00 00")}
                     value={newCustPhone}
                     onChange={(e) => setNewCustPhone(e.target.value)}
                     className="w-full pl-9 pr-3 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -675,7 +685,7 @@ export default function DebtsPage() {
 
               <div>
                 <label className="text-xs font-semibold text-slate-600 block mb-1">
-                  Solde de dette initial ({currency})
+                  {t("Solde de dette initial", "Initial debt balance")} ({currency})
                 </label>
                 <input
                   type="number"
@@ -694,13 +704,13 @@ export default function DebtsPage() {
                 onClick={() => setIsNewCustomerModalOpen(false)}
                 className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
-                Annuler
+                {t("Annuler", "Cancel")}
               </button>
               <button
                 type="submit"
                 className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/20"
               >
-                Enregistrer
+                {t("Enregistrer", "Save")}
               </button>
             </div>
           </form>
@@ -711,14 +721,17 @@ export default function DebtsPage() {
       <UpgradePromptModal
         isOpen={isUpgradeModalOpen}
         onClose={() => setIsUpgradeModalOpen(false)}
-        title="Limite de 5 Débiteurs Atteinte"
-        description="Le forfait Découverte gratuit permet de gérer jusqu'à 5 clients. Pour enregistrer des clients illimités et envoyer des relances WhatsApp automatiques, passez au forfait Pro."
+        title={t("Limite de 5 Débiteurs Atteinte", "5-Debtor Limit Reached")}
+        description={t(
+          "Le forfait Découverte gratuit permet de gérer jusqu'à 5 clients. Pour enregistrer des clients illimités et envoyer des relances WhatsApp automatiques, passez au forfait Pro.",
+          "The free Discovery plan supports up to 5 customers. Upgrade to Pro for unlimited customers and automated WhatsApp reminders."
+        )}
         targetPlan="PRO"
         features={[
-          "Nombre de clients et débiteurs illimité",
-          "Modèles de relances WhatsApp automatiques (Amical, Urgent, Mobile Money)",
-          "Ventes et caisse illimitées",
-          "Supervision gérant à distance sur smartphone",
+          t("Nombre de clients et débiteurs illimité", "Unlimited customers and debtors"),
+          t("Modèles de relances WhatsApp automatiques (Amical, Urgent, Mobile Money)", "Automated WhatsApp reminder templates (Friendly, Urgent, Mobile Money)"),
+          t("Ventes et caisse illimitées", "Unlimited sales and registers"),
+          t("Supervision gérant à distance sur smartphone", "Remote owner supervision on smartphone"),
         ]}
       />
 

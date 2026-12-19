@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { LanguageToggle } from "@/components/shared/language-toggle";
 import {
   Store,
   Search,
@@ -43,6 +45,7 @@ interface PublicStore {
 export default function PublicStoreCatalogPage() {
   const params = useParams();
   const storeId = params?.storeId as string;
+  const { t, isEn } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export default function PublicStoreCatalogPage() {
         if (!isMounted) return;
 
         if (!res.ok || !data.success) {
-          setError(data.error || "Impossible de charger le catalogue de cette boutique.");
+          setError(data.error || t("Impossible de charger le catalogue de cette boutique.", "Unable to load this store's catalog."));
           return;
         }
 
@@ -77,7 +80,7 @@ export default function PublicStoreCatalogPage() {
         setCategories(data.categories || []);
       } catch (err: any) {
         if (isMounted) {
-          setError("Erreur de connexion lors du chargement des tarifs.");
+          setError(t("Erreur de connexion lors du chargement des tarifs.", "Connection error while loading catalog prices."));
         }
       } finally {
         if (isMounted) {
@@ -124,11 +127,17 @@ export default function PublicStoreCatalogPage() {
     if (!store?.phone) return;
     const cleanPhone = store.phone.replace(/[^0-9]/g, "");
     
-    let message = `Bonjour *${store.name}* !\nJ'ai consulté votre catalogue en ligne.`;
+    let message = isEn
+      ? `Hello *${store.name}*!\nI browsed your online catalog.`
+      : `Bonjour *${store.name}* !\nJ'ai consulté votre catalogue en ligne.`;
     if (product) {
-      message += `\n\nJe souhaite me renseigner / commander l'article suivant :\n👉 *${product.name}*\n💰 Prix affiché : *${formatPrice(product.unitPrice)}*`;
+      message += isEn
+        ? `\n\nI would like to inquire about / order:\n👉 *${product.name}*\n💰 Listed price: *${formatPrice(product.unitPrice)}*`
+        : `\n\nJe souhaite me renseigner / commander l'article suivant :\n👉 *${product.name}*\n💰 Prix affiché : *${formatPrice(product.unitPrice)}*`;
     } else {
-      message += `\n\nJe souhaite passer une commande / poser une question sur vos tarifs.`;
+      message += isEn
+        ? `\n\nI would like to place an order or ask about your prices.`
+        : `\n\nJe souhaite passer une commande / poser une question sur vos tarifs.`;
     }
 
     const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
@@ -141,8 +150,8 @@ export default function PublicStoreCatalogPage() {
         <div className="w-16 h-16 rounded-3xl bg-blue-600 flex items-center justify-center text-white shadow-xl shadow-blue-500/20 animate-bounce mb-4">
           <ShoppingBag className="w-8 h-8" />
         </div>
-        <p className="text-sm font-bold text-slate-700">Chargement des tarifs en direct...</p>
-        <p className="text-xs text-slate-400 mt-1">Synchronisation avec la caisse</p>
+        <p className="text-sm font-bold text-slate-700">{t("Chargement des tarifs en direct...", "Loading live catalog prices...")}</p>
+        <p className="text-xs text-slate-400 mt-1">{t("Synchronisation avec la caisse", "Syncing with POS register")}</p>
       </div>
     );
   }
@@ -153,15 +162,15 @@ export default function PublicStoreCatalogPage() {
         <div className="w-16 h-16 rounded-3xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4 shadow-sm">
           <AlertCircle className="w-8 h-8" />
         </div>
-        <h1 className="text-xl font-black text-slate-900 mb-2">Boutique introuvable</h1>
+        <h1 className="text-xl font-black text-slate-900 mb-2">{t("Boutique introuvable", "Store Not Found")}</h1>
         <p className="text-sm text-slate-500 max-w-sm mb-6">
-          {error || "Ce catalogue n'est pas disponible ou l'adresse est incorrecte."}
+          {error || t("Ce catalogue n'est pas disponible ou l'adresse est incorrecte.", "This catalog is unavailable or the link is invalid.")}
         </p>
         <a
           href="/"
           className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-2xl shadow-lg shadow-blue-500/20 transition-all"
         >
-          Retour à l'accueil
+          {t("Retour à l'accueil", "Back to Home")}
         </a>
       </div>
     );
@@ -170,9 +179,12 @@ export default function PublicStoreCatalogPage() {
   return (
     <div className="min-h-screen bg-slate-100/70 text-slate-900 pb-16 antialiased">
       {/* Top Banner Notice */}
-      <div className="bg-slate-900 text-white text-[11px] font-medium py-1.5 px-4 text-center flex items-center justify-center gap-1.5 shadow-sm">
-        <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-        <span>Tarifs officiels vérifiés & mis à jour par l'établissement</span>
+      <div className="bg-slate-900 text-white text-[11px] font-medium py-1.5 px-4 text-center flex items-center justify-center gap-3 shadow-sm">
+        <div className="flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <span>{t("Tarifs officiels vérifiés & mis à jour par l'établissement", "Official prices verified & updated by the store")}</span>
+        </div>
+        <LanguageToggle variant="dark" compact />
       </div>
 
       {/* Main Header / Store Hero Card */}
@@ -214,7 +226,7 @@ export default function PublicStoreCatalogPage() {
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-600/20 transition-all active:scale-95"
                   >
                     <MessageCircle className="w-4 h-4 fill-white text-emerald-600" />
-                    <span>Contacter sur WhatsApp</span>
+                    <span>{t("Contacter sur WhatsApp", "Chat on WhatsApp")}</span>
                   </button>
                 )}
 
@@ -224,24 +236,24 @@ export default function PublicStoreCatalogPage() {
                     className="inline-flex items-center gap-1 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
                   >
                     <Phone className="w-3.5 h-3.5" />
-                    <span>Appeler</span>
+                    <span>{t("Appeler", "Call")}</span>
                   </a>
                 )}
 
                 <button
                   onClick={handleCopyLink}
                   className="inline-flex items-center gap-1 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
-                  title="Partager le lien du catalogue"
+                  title={t("Partager le lien du catalogue", "Share catalog link")}
                 >
                   {copiedLink ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      <span className="text-emerald-700 font-bold">Lien copié !</span>
+                      <span className="text-emerald-700 font-bold">{t("Lien copié !", "Link copied!")}</span>
                     </>
                   ) : (
                     <>
                       <Share2 className="w-3.5 h-3.5" />
-                      <span>Partager</span>
+                      <span>{t("Partager", "Share")}</span>
                     </>
                   )}
                 </button>
@@ -259,7 +271,7 @@ export default function PublicStoreCatalogPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Rechercher un article, boisson, plat..."
+              placeholder={t("Rechercher un article, boisson, plat...", "Search item, drink, dish...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9.5 pr-4 py-2.5 bg-slate-100/90 focus:bg-white rounded-xl text-xs sm:text-sm font-medium border border-transparent focus:border-blue-400 focus:ring-2 focus:ring-blue-100 focus:outline-none transition-all placeholder:text-slate-400"
@@ -284,7 +296,7 @@ export default function PublicStoreCatalogPage() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
               }`}
             >
-              Tous ({products.length})
+              {t("Tous", "All")} ({products.length})
             </button>
             {categories.map((cat) => {
               const count = products.filter((p) => p.category?.toLowerCase() === cat.toLowerCase()).length;
@@ -310,9 +322,11 @@ export default function PublicStoreCatalogPage() {
       <div className="max-w-3xl mx-auto px-4 mt-4">
         <div className="flex items-center justify-between mb-3 px-1">
           <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-            {filteredProducts.length} article{filteredProducts.length > 1 ? "s" : ""} disponible{filteredProducts.length > 1 ? "s" : ""}
+            {isEn
+              ? `${filteredProducts.length} item${filteredProducts.length !== 1 ? "s" : ""} available`
+              : `${filteredProducts.length} article${filteredProducts.length > 1 ? "s" : ""} disponible${filteredProducts.length > 1 ? "s" : ""}`}
           </p>
-          <span className="text-[11px] text-slate-400 font-medium">Devise : {store.currency}</span>
+          <span className="text-[11px] text-slate-400 font-medium">{t("Devise :", "Currency:")} {store.currency}</span>
         </div>
 
         {filteredProducts.length === 0 ? (
@@ -320,9 +334,9 @@ export default function PublicStoreCatalogPage() {
             <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
               <Package className="w-6 h-6" />
             </div>
-            <h3 className="text-sm font-bold text-slate-800 mb-1">Aucun article trouvé</h3>
+            <h3 className="text-sm font-bold text-slate-800 mb-1">{t("Aucun article trouvé", "No items found")}</h3>
             <p className="text-xs text-slate-400 max-w-xs mx-auto mb-4">
-              Aucun produit ne correspond à votre recherche "{searchTerm}".
+              {t(`Aucun produit ne correspond à votre recherche "${searchTerm}".`, `No products match your search "${searchTerm}".`)}
             </p>
             <button
               onClick={() => {
@@ -331,7 +345,7 @@ export default function PublicStoreCatalogPage() {
               }}
               className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors"
             >
-              Réinitialiser les filtres
+              {t("Réinitialiser les filtres", "Reset filters")}
             </button>
           </div>
         ) : (
@@ -358,7 +372,7 @@ export default function PublicStoreCatalogPage() {
                 <div className="flex-1 min-w-0 flex flex-col justify-between h-full py-0.5">
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">
-                      {product.category || "Général"}
+                      {product.category || t("Général", "General")}
                     </span>
                     <h3 className="text-xs sm:text-sm font-black text-slate-900 line-clamp-2 leading-tight mt-0.5">
                       {product.name}
@@ -374,10 +388,10 @@ export default function PublicStoreCatalogPage() {
                       <button
                         onClick={() => openWhatsAppOrder(product)}
                         className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition-colors inline-flex items-center gap-1"
-                        title="Commander via WhatsApp"
+                        title={t("Commander via WhatsApp", "Order via WhatsApp")}
                       >
                         <MessageCircle className="w-3.5 h-3.5 fill-emerald-600 text-emerald-600" />
-                        <span className="hidden xs:inline">Commander</span>
+                        <span className="hidden xs:inline">{t("Commander", "Order")}</span>
                       </button>
                     )}
                   </div>
@@ -396,7 +410,7 @@ export default function PublicStoreCatalogPage() {
             <span>{store.name}</span>
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-            <span>Catalogue en ligne synchronisé & propulsé par</span>
+            <span>{t("Catalogue en ligne synchronisé & propulsé par", "Online catalog synced & powered by")}</span>
             <a href="/" className="inline-flex items-center gap-1 font-black text-blue-600 hover:text-blue-700 hover:underline">
               <img src="/images/logo.png" alt="Kuettu Global POS" className="h-4 w-auto object-contain inline-block" />
               <span>Kuettu Global POS</span>

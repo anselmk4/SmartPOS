@@ -68,144 +68,144 @@ export async function GET(req: NextRequest) {
     const shouldFetchRegistrations = category === "ALL" || category === "REGISTRATION";
     const registrationsPromise = shouldFetchRegistrations
       ? prisma.tenant.findMany({
-          where: {
-            ...(tenantWhere || {}),
-            ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
+        where: {
+          ...(tenantWhere || {}),
+          ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          users: {
+            where: { role: "OWNER" },
+            select: { name: true, phone: true, email: true },
+            take: 1,
           },
-          orderBy: { createdAt: "desc" },
-          take: 100,
-          include: {
-            users: {
-              where: { role: "OWNER" },
-              select: { name: true, phone: true, email: true },
-              take: 1,
-            },
-            stores: { select: { name: true }, take: 1 },
-          },
-        })
+          stores: { select: { name: true }, take: 1 },
+        },
+      })
       : Promise.resolve([]);
 
     // 2. SALES (Cash / Mobile Money sales)
     const shouldFetchSales = category === "ALL" || category === "SALE";
     const salesPromise = shouldFetchSales
       ? prisma.sale.findMany({
-          where: {
-            ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
-            ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
-          },
-          orderBy: { createdAt: "desc" },
-          take: 150,
-          include: {
-            tenant: { select: { name: true, currency: true } },
-            store: { select: { name: true } },
-            user: { select: { name: true, role: true } },
-            items: {
-              select: {
-                id: true,
-                quantity: true,
-                unitPrice: true,
-                product: {
-                  select: {
-                    name: true,
-                  },
+        where: {
+          ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
+          ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 150,
+        include: {
+          tenant: { select: { name: true, currency: true } },
+          store: { select: { name: true } },
+          user: { select: { name: true, role: true } },
+          items: {
+            select: {
+              id: true,
+              quantity: true,
+              unitPrice: true,
+              product: {
+                select: {
+                  name: true,
                 },
               },
-              take: 5,
             },
+            take: 5,
           },
-        })
+        },
+      })
       : Promise.resolve([]);
 
     // 3. PRODUCTS (Items created / updated)
     const shouldFetchProducts = category === "ALL" || category === "PRODUCT";
     const productsPromise = shouldFetchProducts
       ? prisma.product.findMany({
-          where: {
-            ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
-            ...(dateFilter ? { updatedAt: { gte: dateFilter } } : {}),
-          },
-          orderBy: { updatedAt: "desc" },
-          take: 100,
-          include: {
-            tenant: { select: { name: true, currency: true } },
-            store: { select: { name: true } },
-          },
-        })
+        where: {
+          ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
+          ...(dateFilter ? { updatedAt: { gte: dateFilter } } : {}),
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 100,
+        include: {
+          tenant: { select: { name: true, currency: true } },
+          store: { select: { name: true } },
+        },
+      })
       : Promise.resolve([]);
 
     // 4. SUBSCRIPTIONS & PLAN PAYMENTS
     const shouldFetchSubscriptions = category === "ALL" || category === "SUBSCRIPTION";
     const subscriptionsPromise = shouldFetchSubscriptions
       ? prisma.subscription.findMany({
-          where: {
-            ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
-            ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
-          },
-          orderBy: { createdAt: "desc" },
-          take: 100,
-          include: {
-            tenant: {
-              select: {
-                name: true,
-                phone: true,
-                plan: true,
-                planStatus: true,
-                planExpiresAt: true,
-              },
+        where: {
+          ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
+          ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          tenant: {
+            select: {
+              name: true,
+              phone: true,
+              plan: true,
+              planStatus: true,
+              planExpiresAt: true,
             },
           },
-        })
+        },
+      })
       : Promise.resolve([]);
 
     // 5. DEBT PAYMENTS
     const shouldFetchDebts = category === "ALL" || category === "DEBT";
     const debtsPromise = shouldFetchDebts
       ? prisma.debtPayment.findMany({
-          where: {
-            ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
-            ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
-          },
-          orderBy: { createdAt: "desc" },
-          take: 100,
-          include: {
-            tenant: { select: { name: true, currency: true } },
-            store: { select: { name: true } },
-            customer: { select: { name: true, phone: true } },
-          },
-        })
+        where: {
+          ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
+          ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          tenant: { select: { name: true, currency: true } },
+          store: { select: { name: true } },
+          customer: { select: { name: true, phone: true } },
+        },
+      })
       : Promise.resolve([]);
 
     // 6. USERS & CASHIERS ADDED
     const shouldFetchUsers = category === "ALL" || category === "USER";
     const usersPromise = shouldFetchUsers
       ? prisma.user.findMany({
-          where: {
-            ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
-            ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
-          },
-          orderBy: { createdAt: "desc" },
-          take: 100,
-          include: {
-            tenant: { select: { name: true } },
-          },
-        })
+        where: {
+          ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
+          ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          tenant: { select: { name: true } },
+        },
+      })
       : Promise.resolve([]);
 
     // 7. SYNC LOGS
     const shouldFetchSync = category === "ALL" || category === "SYNC";
     const syncLogsPromise = shouldFetchSync
       ? prisma.syncLog.findMany({
-          where: {
-            ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
-            ...(dateFilter ? { processedAt: { gte: dateFilter } } : {}),
-          },
-          orderBy: { processedAt: "desc" },
-          take: 100,
-          include: {
-            tenant: { select: { name: true } },
-            store: { select: { name: true } },
-          },
-        })
+        where: {
+          ...(tenantIdWhere ? { tenantId: tenantIdWhere } : {}),
+          ...(dateFilter ? { processedAt: { gte: dateFilter } } : {}),
+        },
+        orderBy: { processedAt: "desc" },
+        take: 100,
+        include: {
+          tenant: { select: { name: true } },
+          store: { select: { name: true } },
+        },
+      })
       : Promise.resolve([]);
 
     // Execute queries in parallel
