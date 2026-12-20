@@ -38,7 +38,6 @@ export async function GET(req: NextRequest) {
           select: {
             id: true,
             tenantId: true,
-            storeId: true,
             name: true,
             phone: true,
             email: true,

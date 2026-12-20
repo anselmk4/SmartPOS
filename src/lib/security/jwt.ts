@@ -33,18 +33,19 @@ export interface SessionPayload {
   role: string;
   phone?: string;
   storeId?: string;
+  tokenType?: "session" | "access" | "refresh";
   iat?: number;
   exp?: number;
 }
 
 /**
- * Creates a signed JWT session token (HS256) valid for 30 days
+ * Helper to sign a JWT with custom TTL in seconds
  */
-export function createSessionToken(payload: SessionPayload): string {
+function signJwt(payload: SessionPayload, ttlSeconds: number): string {
   const secret = getPrimaryJwtSecret();
   const header = { alg: "HS256", typ: "JWT" };
   const iat = Math.floor(Date.now() / 1000);
-  const exp = iat + 30 * 24 * 60 * 60; // 30 days
+  const exp = iat + ttlSeconds;
 
   const fullPayload = { ...payload, iat, exp };
 
@@ -57,6 +58,37 @@ export function createSessionToken(payload: SessionPayload): string {
     .digest("base64url");
 
   return `${encodedHeader}.${encodedPayload}.${signature}`;
+}
+
+/**
+ * Creates a signed JWT session token (HS256) valid for 30 days (Web compatibility)
+ */
+export function createSessionToken(payload: SessionPayload): string {
+  return signJwt({ ...payload, tokenType: "session" }, 30 * 24 * 60 * 60);
+}
+
+/**
+ * Creates a short-lived Mobile Access Token (HS256) valid for 15 minutes
+ */
+export function createAccessToken(payload: SessionPayload): string {
+  return signJwt({ ...payload, tokenType: "access" }, 15 * 60);
+}
+
+/**
+ * Creates a long-lived Mobile Refresh Token (HS256) valid for 30 days
+ */
+export function createRefreshToken(payload: SessionPayload): string {
+  return signJwt({ ...payload, tokenType: "refresh" }, 30 * 24 * 60 * 60);
+}
+
+/**
+ * Verifies a Mobile Refresh Token specifically
+ */
+export function verifyRefreshToken(token: string): SessionPayload | null {
+  const payload = verifySessionToken(token);
+  if (!payload) return null;
+  if (payload.tokenType && payload.tokenType !== "refresh") return null;
+  return payload;
 }
 
 /**

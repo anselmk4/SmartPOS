@@ -654,7 +654,6 @@ export async function POST(req: NextRequest) {
               select: {
                 id: true,
                 tenantId: true,
-                storeId: true,
                 name: true,
                 phone: true,
                 email: true,
