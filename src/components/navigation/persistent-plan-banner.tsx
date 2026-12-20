@@ -126,9 +126,8 @@ export function PersistentPlanBanner() {
             isOpen={isPaymentModalOpen}
             onClose={() => setIsPaymentModalOpen(false)}
             plan={tenant?.plan && tenant.plan !== "FREE" ? tenant.plan : "PRO"}
-            onSuccess={async (paidPlan) => {
+            onSuccess={() => {
               setIsPaymentModalOpen(false);
-              await updateTenantPlan(paidPlan);
             }}
           />
         )}

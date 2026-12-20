@@ -143,21 +143,26 @@ export async function POST(req: NextRequest) {
         const payCurrency = body.currency || updatedTenant.currency || "CDF";
 
         // Update or create subscription record
+        let alreadyActive = false;
         if (transactionId) {
           const existingSub = await prisma.subscription.findFirst({
             where: { transactionId },
           });
 
+          alreadyActive = existingSub?.paymentStatus === "ACTIVE";
+
           if (existingSub) {
-            await prisma.subscription.update({
-              where: { id: existingSub.id },
-              data: {
-                paymentStatus: "ACTIVE",
-                paymentMethod,
-                periodStart: now,
-                periodEnd,
-              },
-            });
+            if (!alreadyActive) {
+              await prisma.subscription.update({
+                where: { id: existingSub.id },
+                data: {
+                  paymentStatus: "ACTIVE",
+                  paymentMethod,
+                  periodStart: now,
+                  periodEnd,
+                },
+              });
+            }
           } else {
             await prisma.subscription.create({
               data: {
@@ -175,27 +180,29 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        // Trigger Gamified Affiliate Conversion & Reward Calculation
-        handlePaymentConversion(tenantId, payAmount, transactionId).catch((affErr) => {
-          console.warn("[PawaPay Webhook] Affiliate conversion processing note:", affErr.message);
-        });
+        if (!alreadyActive) {
+          // Trigger Gamified Affiliate Conversion & Reward Calculation
+          handlePaymentConversion(tenantId, payAmount, transactionId).catch((affErr) => {
+            console.warn("[PawaPay Webhook] Affiliate conversion processing note:", affErr.message);
+          });
 
-        // Send payment notification email to kuettusocial@gmail.com and CC info@kuettu.com
-        const ownerEmail = updatedTenant.users?.find((u) => u.role === "OWNER")?.email || updatedTenant.users?.[0]?.email;
-        sendPaymentNotificationEmail({
-          tenantName: updatedTenant.name,
-          storeName: updatedTenant.stores?.[0]?.name,
-          customerEmail: ownerEmail,
-          amount: payAmount,
-          currency: payCurrency,
-          paymentMethod,
-          transactionId,
-          plan,
-          periodEnd,
-          notes: `Paiement PawaPay Mobile Money confirmé via Webhook (${detectedProvider || paymentMethod})`,
-        }).catch((emailErr) => {
-          console.error("[PawaPay Webhook] Failed to send payment notification email:", emailErr);
-        });
+          // Send payment notification email to kuettusocial@gmail.com and CC info@kuettu.com
+          const ownerEmail = updatedTenant.users?.find((u) => u.role === "OWNER")?.email || updatedTenant.users?.[0]?.email;
+          sendPaymentNotificationEmail({
+            tenantName: updatedTenant.name,
+            storeName: updatedTenant.stores?.[0]?.name,
+            customerEmail: ownerEmail,
+            amount: payAmount,
+            currency: payCurrency,
+            paymentMethod,
+            transactionId,
+            plan,
+            periodEnd,
+            notes: `Paiement PawaPay Mobile Money confirmé via Webhook (${detectedProvider || paymentMethod})`,
+          }).catch((emailErr) => {
+            console.error("[PawaPay Webhook] Failed to send payment notification email:", emailErr);
+          });
+        }
       } else if (
         currentStatus === "FAILED" ||
         currentStatus === "REJECTED" ||

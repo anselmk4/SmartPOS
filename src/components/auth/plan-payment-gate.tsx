@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -36,6 +36,7 @@ export function PlanPaymentGate({ children }: { children: React.ReactNode }) {
   const [selectedPlanToPay, setSelectedPlanToPay] = useState<SubscriptionPlan>("PRO");
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isDowngrading, setIsDowngrading] = useState(false);
+  const syncedSubIdRef = useRef<string | null>(null);
 
   // Check if active subscription exists in Dexie
   const activeSubscription = useLiveQuery(
@@ -55,9 +56,15 @@ export function PlanPaymentGate({ children }: { children: React.ReactNode }) {
     [tenant?.id]
   );
 
-  // If active subscription found locally, ensure tenant planStatus is synced to ACTIVE
+  // If active subscription found locally, ensure tenant planStatus is synced to ACTIVE (at most once per subscription)
   useEffect(() => {
-    if (activeSubscription && tenant && tenant.planStatus !== "ACTIVE") {
+    if (
+      activeSubscription &&
+      tenant &&
+      tenant.planStatus !== "ACTIVE" &&
+      syncedSubIdRef.current !== activeSubscription.id
+    ) {
+      syncedSubIdRef.current = activeSubscription.id;
       updateTenantPlan(activeSubscription.plan || tenant.plan);
     }
   }, [activeSubscription, tenant, updateTenantPlan]);
@@ -221,9 +228,8 @@ export function PlanPaymentGate({ children }: { children: React.ReactNode }) {
           isOpen={isPaymentModalOpen}
           onClose={() => setIsPaymentModalOpen(false)}
           plan={selectedPlanToPay}
-          onSuccess={async (paidPlan) => {
+          onSuccess={() => {
             setIsPaymentModalOpen(false);
-            await updateTenantPlan(paidPlan);
           }}
         />
       )}

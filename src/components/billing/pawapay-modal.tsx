@@ -65,6 +65,8 @@ export function PawaPayModal({ isOpen, onClose, plan, billingCycle = "monthly", 
   const [isCheckingStatus, setIsCheckingStatus] = useState<boolean>(false);
 
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
+  const hasCompletedRef = useRef<boolean>(false);
+  const isCheckingRef = useRef<boolean>(false);
 
   // Stop polling on unmount
   useEffect(() => {
@@ -93,6 +95,8 @@ export function PawaPayModal({ isOpen, onClose, plan, billingCycle = "monthly", 
       setStep("FORM");
       setErrorMessage("");
       setCurrentDepositId(null);
+      hasCompletedRef.current = false;
+      isCheckingRef.current = false;
       if (pollingRef.current) clearInterval(pollingRef.current);
     }
   }, [isOpen, tenant?.countryCode, tenant?.phone, defaultCountryCode]);
@@ -122,7 +126,12 @@ export function PawaPayModal({ isOpen, onClose, plan, billingCycle = "monthly", 
   const activeOp = countryConfig.operators.find((o) => o.id === selectedOperator) || countryConfig.operators[0];
 
   const handleCompleteActivation = async (depositId: string, customMsg?: string, customPaymentMethod?: string) => {
-    if (pollingRef.current) clearInterval(pollingRef.current);
+    if (hasCompletedRef.current) return;
+    hasCompletedRef.current = true;
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
     if (!tenant) return;
 
     try {
@@ -152,7 +161,8 @@ export function PawaPayModal({ isOpen, onClose, plan, billingCycle = "monthly", 
   };
 
   const checkDepositStatus = async (depositId: string) => {
-    if (!tenant || !depositId) return;
+    if (!tenant || !depositId || hasCompletedRef.current || isCheckingRef.current) return;
+    isCheckingRef.current = true;
     setIsCheckingStatus(true);
 
     try {
@@ -165,13 +175,17 @@ export function PawaPayModal({ isOpen, onClose, plan, billingCycle = "monthly", 
       if (data.completed) {
         await handleCompleteActivation(depositId, data.message, data.paymentMethod);
       } else if (data.failed) {
-        if (pollingRef.current) clearInterval(pollingRef.current);
+        if (pollingRef.current) {
+          clearInterval(pollingRef.current);
+          pollingRef.current = null;
+        }
         setErrorMessage(data.error || "Le paiement a été rejeté ou a échoué sur votre mobile.");
         setStep("ERROR");
       }
     } catch (checkErr) {
       console.warn("[PawaPay Polling Check Error]:", checkErr);
     } finally {
+      isCheckingRef.current = false;
       setIsCheckingStatus(false);
     }
   };

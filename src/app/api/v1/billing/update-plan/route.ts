@@ -68,6 +68,14 @@ export async function POST(req: NextRequest) {
       if (targetExpiresAt.getTime() <= now.getTime()) {
         targetStatus = "PAST_DUE";
       }
+    } else if (
+      existingTenant?.plan === plan &&
+      existingTenant.planStatus === "ACTIVE" &&
+      existingTenant.planExpiresAt &&
+      new Date(existingTenant.planExpiresAt).getTime() > now.getTime()
+    ) {
+      // Preserve existing active paid period instead of shifting expiry on sync calls
+      targetExpiresAt = new Date(existingTenant.planExpiresAt);
     } else {
       targetExpiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     }
@@ -83,24 +91,9 @@ export async function POST(req: NextRequest) {
       include: { stores: true, users: true },
     });
 
-    // Create or update subscription record in PostgreSQL
-    if (plan !== "FREE") {
-      await prisma.subscription.create({
-        data: {
-          tenantId,
-          plan: plan as SubscriptionPlan,
-          amount: plan === "BUSINESS" ? 15 : plan === "PRO" ? 10 : 5,
-          currency: "USD",
-          paymentMethod: "CASH",
-          paymentStatus: "ACTIVE",
-          transactionId: `sub-manual-${Date.now()}`,
-          periodStart: now,
-          periodEnd: targetExpiresAt,
-        },
-      }).catch((subErr) => {
-        console.warn("[Billing Update Plan] Subscription insert note:", subErr.message);
-      });
-    }
+    // Note: Do NOT create a Subscription payment record here.
+    // Real subscription transactions are recorded exclusively by verified payment flows
+    // (PawaPay initiate/status/webhook) or explicit Super Admin entries (/api/v1/admin/subscriptions).
 
     return NextResponse.json({
       success: true,
