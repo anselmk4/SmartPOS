@@ -2,7 +2,7 @@ import { db, DEFAULT_STORE_ID, enqueueSync, registerSyncEnqueueListener } from "
 import { getPendingSyncItems, removeSyncedItems, updateQueueItemStatus } from "./sync-queue";
 import type { SyncPushRequest, SyncPushResponse } from "../shared/types";
 
-const LAST_PULLED_KEY = "micro_erp_last_pulled_at";
+const LAST_PULLED_KEY = "micro_erp_last_pulled_at_v2";
 const MAX_IDLE_SYNC_MS = 2 * 60 * 1000; // 2 minutes maximum without syncing
 
 export class SyncEngine {
@@ -87,7 +87,7 @@ export class SyncEngine {
     }
   }
 
-  public async triggerSync(storeId: string = this.activeStoreId): Promise<{ success: boolean; message: string }> {
+  public async triggerSync(storeId: string = this.activeStoreId, forceFullPull = false): Promise<{ success: boolean; message: string }> {
     if (this.isSyncing) {
       return { success: false, message: "Synchronisation déjà en cours" };
     }
@@ -204,7 +204,7 @@ export class SyncEngine {
 
       // 2. Get pending mutations
       const pendingItems = await getPendingSyncItems(storeId, 200);
-      const lastPulledAt = typeof window !== "undefined" ? localStorage.getItem(LAST_PULLED_KEY) || undefined : undefined;
+      const lastPulledAt = !forceFullPull && typeof window !== "undefined" ? localStorage.getItem(LAST_PULLED_KEY) || undefined : undefined;
 
       const mutations = pendingItems.map((item) => {
         let parsedData: any = {};
@@ -414,8 +414,8 @@ export class SyncEngine {
         }
       }
 
-      // 6. Update local lastPulledAt timestamp
-      if (typeof window !== "undefined" && syncResult.serverTime) {
+      // 6. Update local lastPulledAt timestamp ONLY when server actually returned updates
+      if (typeof window !== "undefined" && syncResult.serverTime && syncResult.updates) {
         localStorage.setItem(LAST_PULLED_KEY, syncResult.serverTime);
         localStorage.setItem("micro_erp_last_synced_time", new Date().toISOString());
       }
