@@ -222,15 +222,18 @@ export class SyncEngine {
         };
       });
 
-      let tenantId = pendingItems[0]?.tenantId;
+      let tenantId =
+        typeof window !== "undefined"
+          ? localStorage.getItem("micro_erp_auth_tenant_id") || undefined
+          : undefined;
       if (!tenantId && storeId) {
         const localStore = await db.stores.get(storeId);
         if (localStore?.tenantId) {
           tenantId = localStore.tenantId;
         }
       }
-      if (!tenantId && typeof window !== "undefined") {
-        tenantId = localStorage.getItem("micro_erp_auth_tenant_id") || undefined;
+      if (!tenantId) {
+        tenantId = pendingItems[0]?.tenantId;
       }
 
       // If local products table is empty for this tenant, force full sync pull

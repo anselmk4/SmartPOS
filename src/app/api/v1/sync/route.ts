@@ -617,7 +617,8 @@ export async function POST(req: NextRequest) {
     let updates: any = {};
     if (isDbConnected && tenantId && tenantId !== "00000000-0000-4000-8000-000000000000") {
       try {
-        const pullSince = lastPulledAt ? new Date(new Date(lastPulledAt).getTime() - 10000) : new Date(0);
+        // 5-minute overlap buffer prevents multi-tab localStorage races or clock skew from skipping mobile writes
+        const pullSince = lastPulledAt ? new Date(new Date(lastPulledAt).getTime() - 5 * 60 * 1000) : new Date(0);
         const [updatedProducts, updatedCustomers, updatedSales, updatedPayments, updatedTenant, updatedStores, updatedUsers] =
           await Promise.all([
             prisma.product.findMany({

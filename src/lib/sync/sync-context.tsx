@@ -171,8 +171,9 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   const syncNow = async () => {
     setIsSyncing(true);
-    const res = await syncEngine.triggerSync(activeStoreId);
+    const res = await syncEngine.triggerSync(activeStoreId, true);
     await updatePendingCount();
+    await refreshStore();
     setIsSyncing(false);
     return res;
   };
