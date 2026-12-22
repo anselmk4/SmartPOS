@@ -244,6 +244,7 @@ function POSPageContent() {
   // Modals state
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
   const [isHoldModalOpen, setIsHoldModalOpen] = useState<boolean>(false);
+  const [activeHeldOrderId, setActiveHeldOrderId] = useState<string | null>(null);
   const [isDiscountModalOpen, setIsDiscountModalOpen] = useState<boolean>(false);
   const [isNewCustomerModalOpen, setIsNewCustomerModalOpen] = useState<boolean>(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState<boolean>(false);
@@ -367,6 +368,7 @@ function POSPageContent() {
     setCart([]);
     setSelectedCustomerId("");
     setTableOrLabel("");
+    setActiveHeldOrderId(null);
     setDiscountValue(0);
   };
 
@@ -383,6 +385,7 @@ function POSPageContent() {
           setCart(order.items);
           setSelectedCustomerId(order.customerId || "");
           setTableOrLabel(order.label);
+          setActiveHeldOrderId(order.id);
           if (order.discountValue && order.discountValue > 0) {
             setDiscountType(order.discountType || "PERCENT");
             setDiscountValue(order.discountValue);
@@ -390,7 +393,6 @@ function POSPageContent() {
           if (payHoldId) {
             setIsPaymentModalOpen(true);
           }
-          await db.heldOrders.delete(targetId);
         }
       })();
     }
@@ -446,6 +448,10 @@ function POSPageContent() {
         notes: params.notes,
       });
 
+      if (activeHeldOrderId) {
+        await db.heldOrders.delete(activeHeldOrderId);
+      }
+
       setCompletedSale(result);
       setIsPaymentModalOpen(false);
       clearCart();
@@ -489,19 +495,52 @@ function POSPageContent() {
   const handleRestoreHeldOrder = async (order: HeldOrder) => {
     setCart(order.items || []);
     setTableOrLabel(order.label || "");
+    setActiveHeldOrderId(order.id);
     if (order.customerId) {
       setSelectedCustomerId(order.customerId);
+    } else {
+      setSelectedCustomerId("");
     }
     if (order.discountAmount) {
       setDiscountType(order.discountType || "FIXED");
-      setDiscountValue(order.discountAmount);
+      setDiscountValue(order.discountValue || order.discountAmount);
+    } else {
+      setDiscountValue(0);
     }
-    await db.heldOrders.delete(order.id);
     setIsHoldModalOpen(false);
   };
 
   const handleDeleteHeldOrder = async (orderId: string) => {
     await db.heldOrders.delete(orderId);
+    if (activeHeldOrderId === orderId) {
+      setActiveHeldOrderId(null);
+    }
+  };
+
+  const handleUpdateActiveHeldOrder = async () => {
+    if (!activeHeldOrderId || cart.length === 0) return;
+    const existing = await db.heldOrders.get(activeHeldOrderId);
+    const cust = customers.find((c) => c.id === selectedCustomerId);
+    const updatedOrder: HeldOrder = {
+      id: activeHeldOrderId,
+      storeId: currentStoreId,
+      label: tableOrLabel.trim() || existing?.label || `Table ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`,
+      customerId: selectedCustomerId || null,
+      customerName: cust?.name,
+      serverName: existing?.serverName || user?.name,
+      tariffMode: tariffConfig.activeMode,
+      items: cart,
+      subtotalAmount,
+      discountAmount,
+      discountType: discountValue > 0 ? discountType : undefined,
+      discountValue: discountValue > 0 ? discountValue : undefined,
+      totalAmount,
+      notes: existing?.notes,
+      createdAt: existing?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    await db.heldOrders.put(updatedOrder);
+    clearCart();
   };
 
   const handlePrintHoldAddition = async (holdOrder: HeldOrder) => {
@@ -578,14 +617,15 @@ function POSPageContent() {
 
   const handleSaveCurrentAsHold = async (label: string, notes?: string) => {
     if (cart.length === 0) return;
+    const existing = activeHeldOrderId ? await db.heldOrders.get(activeHeldOrderId) : undefined;
     const cust = customers.find((c) => c.id === selectedCustomerId);
     const holdOrder: HeldOrder = {
-      id: generateUUID(),
+      id: activeHeldOrderId || generateUUID(),
       storeId: currentStoreId,
-      label: label.trim() || `Table ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`,
+      label: label.trim() || existing?.label || `Table ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`,
       customerId: selectedCustomerId || null,
       customerName: cust?.name,
-      serverName: user?.name,
+      serverName: existing?.serverName || user?.name,
       tariffMode: tariffConfig.activeMode,
       items: cart,
       subtotalAmount,
@@ -593,26 +633,27 @@ function POSPageContent() {
       discountType: discountValue > 0 ? discountType : undefined,
       discountValue: discountValue > 0 ? discountValue : undefined,
       totalAmount,
-      notes,
-      createdAt: new Date().toISOString(),
+      notes: notes ?? existing?.notes,
+      createdAt: existing?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
-    await db.heldOrders.add(holdOrder);
+    await db.heldOrders.put(holdOrder);
     clearCart();
     setIsHoldModalOpen(false);
   };
 
   const handleSaveAndPrintPrebill = async (label: string, notes?: string) => {
     if (cart.length === 0) return;
+    const existing = activeHeldOrderId ? await db.heldOrders.get(activeHeldOrderId) : undefined;
     const cust = customers.find((c) => c.id === selectedCustomerId);
     const holdOrder: HeldOrder = {
-      id: generateUUID(),
+      id: activeHeldOrderId || generateUUID(),
       storeId: currentStoreId,
-      label: label.trim() || `Table ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`,
+      label: label.trim() || existing?.label || `Table ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`,
       customerId: selectedCustomerId || null,
       customerName: cust?.name,
-      serverName: user?.name,
+      serverName: existing?.serverName || user?.name,
       tariffMode: tariffConfig.activeMode,
       items: cart,
       subtotalAmount,
@@ -620,12 +661,12 @@ function POSPageContent() {
       discountType: discountValue > 0 ? discountType : undefined,
       discountValue: discountValue > 0 ? discountValue : undefined,
       totalAmount,
-      notes,
-      createdAt: new Date().toISOString(),
+      notes: notes ?? existing?.notes,
+      createdAt: existing?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
-    await db.heldOrders.add(holdOrder);
+    await db.heldOrders.put(holdOrder);
     await handlePrintHoldAddition(holdOrder);
     clearCart();
     setIsHoldModalOpen(false);
@@ -1314,17 +1355,33 @@ function POSPageContent() {
         <div className="shrink-0 p-2.5 sm:p-3 border-b border-slate-100 bg-white space-y-1.5">
           {/* Table / Ref Banner (if active) */}
           {tableOrLabel ? (
-            <div className="flex items-center justify-between bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-xl text-xs">
+            <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-xl text-xs">
               <div className="flex items-center gap-1.5 font-bold text-amber-900 truncate">
                 <Utensils className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span className="truncate">{t("Emplacement :", "Location:")} <b>{tableOrLabel}</b></span>
               </div>
-              <button
-                onClick={() => setTableOrLabel("")}
-                className="text-[10px] text-amber-700 hover:text-rose-600 font-bold shrink-0 ml-1"
-              >
-                {t("Retirer", "Remove")}
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {activeHeldOrderId && cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleUpdateActiveHeldOrder}
+                    className="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold shadow-xs"
+                    title={t("Enregistrer les modifications sur cette facture en attente", "Save updates to this pending bill")}
+                  >
+                    {t("Mettre à jour", "Update")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTableOrLabel("");
+                    setActiveHeldOrderId(null);
+                  }}
+                  className="text-[10px] text-amber-700 hover:text-rose-600 font-bold"
+                >
+                  {t("Retirer", "Remove")}
+                </button>
+              </div>
             </div>
           ) : (
             <div className="flex items-center gap-1.5">

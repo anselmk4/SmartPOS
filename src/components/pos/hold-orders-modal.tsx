@@ -304,7 +304,7 @@ export function HoldOrdersModal({
                         }}
                         className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-600/20"
                       >
-                        <span>Encaisser</span>
+                        <span>Ouvrir / Encaisser</span>
                         <Play className="w-3.5 h-3.5 fill-current" />
                       </button>
                     </div>

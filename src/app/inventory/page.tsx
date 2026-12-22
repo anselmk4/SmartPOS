@@ -1018,50 +1018,52 @@ export default function InventoryPage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-600">
-                      {t("Catégorie *", "Category *")}
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setIsCategoryModalOpen(true)}
-                      className="text-[10px] text-blue-600 hover:text-blue-800 font-bold underline"
-                    >
-                      {t("Organiser", "Organize")}
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    list="product-form-categories-list"
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">
+                    {t("Catégorie *", "Category *")}
+                  </label>
+                  <select
                     required
-                    placeholder={t("ex: Bières, Grillades...", "e.g., Drinks, Grills...")}
                     value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value)}
+                    onChange={(e) => {
+                      if (e.target.value === "__ORGANIZE_CATEGORIES__") {
+                        setIsCategoryModalOpen(true);
+                        return;
+                      }
+                      setFormCategory(e.target.value);
+                    }}
                     className="w-full p-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium"
-                  />
-                  <datalist id="product-form-categories-list">
-                    {categories.filter((c) => c !== "Tous").map((c) => (
-                      <option key={c} value={c} />
+                  >
+                    {Array.from(
+                      new Set([
+                        ...(formCategory ? [formCategory] : []),
+                        ...categories.filter((c) => c !== "Tous"),
+                        "Alimentation",
+                        "Boissons",
+                        "Bières",
+                        "Sucrés",
+                        "Liqueurs / Cognacs",
+                        "Vins",
+                        "Bralima",
+                        "Brasimba",
+                        "Grillades",
+                        "Poissons",
+                        "Viandes",
+                        "Accompagnements",
+                        "Légumes",
+                        "Plats complets",
+                        "Snacks",
+                        "Petit-déjeuner",
+                        "Divers",
+                      ])
+                    ).map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
                     ))}
-                    <option value="Sucrés" />
-                    <option value="Bières" />
-                    <option value="Liqueurs / Cognacs" />
-                    <option value="Vins" />
-                    <option value="Bralima" />
-                    <option value="Brasimba" />
-                    <option value="Bralirwa" />
-                    <option value="Brarudi" />
-                    <option value="Grillades" />
-                    <option value="Poissons" />
-                    <option value="Viandes" />
-                    <option value="Accompagnements" />
-                    <option value="Légumes" />
-                    <option value="Plats complets" />
-                    <option value="Snacks" />
-                    <option value="Petit-déjeuner" />
-                    <option value="Alimentation" />
-                    <option value="Divers" />
-                  </datalist>
+                    <option value="__ORGANIZE_CATEGORIES__">
+                      {t("⚙ Organiser / Gérer les catégories...", "⚙ Organize / Manage categories...")}
+                    </option>
+                  </select>
                 </div>
 
                 <div>
