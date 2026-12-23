@@ -185,8 +185,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (typeof navigator !== "undefined" && navigator.onLine) {
           try {
+            const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+            const headers: Record<string, string> = {};
+            if (token) headers["Authorization"] = `Bearer ${token}`;
             const apiUrl = getApiEndpoint(`/api/v1/auth/terminal-users?tenantId=${encodeURIComponent(tid)}`);
-            const res = await fetch(apiUrl);
+            const res = await fetch(apiUrl, { headers, credentials: "include" });
             if (res.ok) {
               const data = await res.json();
               if (data.success && Array.isArray(data.users)) {
@@ -195,7 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   await db.users.put({
                     ...existing,
                     ...u,
-                    pinCode: u.pinCode !== undefined && u.pinCode !== null && u.pinCode !== "" ? u.pinCode : (existing?.pinCode || "1234"),
+                    ...(u.pinCode !== undefined && u.pinCode !== null && u.pinCode !== "" ? { pinCode: u.pinCode } : existing?.pinCode ? { pinCode: existing.pinCode } : {}),
                   });
                 }
                 if (data.tenant) {
@@ -244,8 +247,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Non-blocking background sync of terminal team members if online
           if (typeof navigator !== "undefined" && navigator.onLine) {
             try {
+              const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+              const headers: Record<string, string> = {};
+              if (token) headers["Authorization"] = `Bearer ${token}`;
               const apiUrl = getApiEndpoint(`/api/v1/auth/terminal-users?tenantId=${encodeURIComponent(t.id)}`);
-              fetch(apiUrl)
+              fetch(apiUrl, { headers, credentials: "include" })
                 .then(async (res) => {
                   if (res.ok) {
                     const data = await res.json();
@@ -255,7 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         await db.users.put({
                           ...existing,
                           ...u,
-                          pinCode: u.pinCode !== undefined && u.pinCode !== null && u.pinCode !== "" ? u.pinCode : (existing?.pinCode || "1234"),
+                          ...(u.pinCode !== undefined && u.pinCode !== null && u.pinCode !== "" ? { pinCode: u.pinCode } : existing?.pinCode ? { pinCode: existing.pinCode } : {}),
                         });
                       }
                       const freshUsers = await db.users.where("tenantId").equals(t.id).filter((u) => u.isActive).toArray();
@@ -1174,7 +1180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setTenant(updated);
     setTerminalTenant((prev) => (prev ? { ...prev, ...updated } : updated));
 
-    if (typeof navigator !== "undefined" && navigator.onLine) {
+    if (typeof navigator !== "undefined" && navigator.onLine && newPlan === "FREE") {
       try {
         const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") || localStorage.getItem("kuettu_admin_token") : null;
         const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -1185,6 +1191,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch(apiUrl, {
           method: "POST",
           headers,
+          credentials: "include",
           body: JSON.stringify({
             tenantId: tenant.id,
             plan: newPlan,
@@ -1227,9 +1234,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setTenant(updated);
 
       // Call PawaPay cancel API
-      await fetch("/api/v1/payments/pawapay/cancel", {
+      const cancelToken = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+      const cancelHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (cancelToken) cancelHeaders["Authorization"] = `Bearer ${cancelToken}`;
+      await fetch(getApiEndpoint("/api/v1/payments/pawapay/cancel"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: cancelHeaders,
+        credentials: "include",
         body: JSON.stringify({ tenantId: tenant.id }),
       }).catch(() => {});
 

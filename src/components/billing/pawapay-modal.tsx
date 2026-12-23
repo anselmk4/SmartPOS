@@ -166,10 +166,14 @@ export function PawaPayModal({ isOpen, onClose, plan, billingCycle = "monthly", 
     setIsCheckingStatus(true);
 
     try {
-      const endpoint = `/api/v1/payments/pawapay/status?depositId=${depositId}&tenantId=${tenant.id}&plan=${plan}&operator=${selectedOperator}`;
+      const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      const endpoint = `/api/v1/payments/pawapay/status?depositId=${depositId}&operator=${selectedOperator}`;
       const apiUrl = getApiEndpoint(endpoint);
 
-      const res = await fetch(apiUrl, { cache: "no-store" });
+      const res = await fetch(apiUrl, { cache: "no-store", headers, credentials: "include" });
       const data = await res.json();
 
       if (data.completed) {
@@ -204,14 +208,19 @@ export function PawaPayModal({ isOpen, onClose, plan, billingCycle = "monthly", 
     setStep("PROCESSING");
 
     try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
       const apiUrl = getApiEndpoint("/api/v1/payments/pawapay/initiate");
 
       const res = await fetch(apiUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
+        credentials: "include",
         body: JSON.stringify({
-          tenantId: tenant.id,
           plan,
+          billingCycle,
           currency: selectedCurrency,
           countryCode: selectedCountry,
           operator: selectedOperator,

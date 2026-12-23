@@ -54,9 +54,10 @@ export default function AffiliatePage() {
 
   const fetchAffiliateData = useCallback(async () => {
     try {
-      const tenantParam = tenant?.id || (typeof window !== "undefined" ? localStorage.getItem("pos_tenant_id") || "" : "");
-      const userParam = user?.id || (typeof window !== "undefined" ? localStorage.getItem("pos_user_id") || "" : "");
-      const res = await fetch(`/api/v1/affiliate?tenantId=${tenantParam}&userId=${userParam}`);
+      const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(`/api/v1/affiliate`, { headers, credentials: "include" });
       const json = await res.json();
       if (json.success && json.data) {
         setDashboardData(json.data);
@@ -99,12 +100,15 @@ export default function AffiliatePage() {
       setClaimLoadingId(rewardId || "generic");
       setActionFeedback(null);
 
+      const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
       const res = await fetch("/api/v1/affiliate/claim-reward", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
+        credentials: "include",
         body: JSON.stringify({
-          affiliateId: targetAffiliateId,
-          tenantId: tenant?.id,
           rewardId,
         }),
       });

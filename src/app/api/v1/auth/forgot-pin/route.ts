@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit, resetRateLimit } from "@/lib/security/rate-limiter";
+import { checkRateLimit, resetRateLimit, getClientIp } from "@/lib/security/rate-limiter";
 import { sendTwilioSMS } from "@/lib/sms/twilio-client";
 import { sendForgotPinEmail } from "@/lib/services/email-service";
 import { hashPinCode, verifyPinCode } from "@/lib/security/password";
@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+    const ip = getClientIp(req);
     const body = await req.json();
     const { action, identifier, code, newPinCode } = body;
 
@@ -210,27 +210,27 @@ export async function POST(req: NextRequest) {
 
       const now = new Date();
 
-      // Find unconsumed, unexpired OTP records for this identifier (or phone search)
+      // Build exact normalized identifier candidates (never scan global OTPs or use substring matching)
+      const exactIdentifiers = Array.from(
+        new Set(
+          [
+            cleanInput.toLowerCase(),
+            ...(cleanDigits.length >= 6 ? [cleanDigits, `+${cleanDigits}`] : []),
+          ].filter(Boolean)
+        )
+      );
+
       const possibleOtps = await prisma.otpVerification.findMany({
         where: {
           consumed: false,
           expiresAt: { gt: now },
+          identifier: { in: exactIdentifiers },
         },
         orderBy: { createdAt: "desc" },
-        take: 10,
+        take: 5,
       });
 
-      const matchedOtp = possibleOtps.find((record) => {
-        const idLower = record.identifier.toLowerCase();
-        const inputLower = cleanInput.toLowerCase();
-        const matchesIdentifier =
-          idLower === inputLower ||
-          idLower.includes(cleanDigits) ||
-          inputLower.includes(record.identifier);
-
-        if (!matchesIdentifier) return false;
-        return verifyPinCode(cleanCode, record.codeHash);
-      });
+      const matchedOtp = possibleOtps.find((record) => verifyPinCode(cleanCode, record.codeHash));
 
       if (!matchedOtp) {
         return NextResponse.json(

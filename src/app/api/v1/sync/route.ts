@@ -2,33 +2,43 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SyncPushRequestSchema } from "@/lib/shared/schemas";
 import type { SyncPushResponse, StockDeltaPayload } from "@/lib/shared/types";
-import { checkRateLimit } from "@/lib/security/rate-limiter";
-import { verifySessionToken, createSessionToken } from "@/lib/security/jwt";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limiter";
+import { extractRequestToken, verifySessionToken, createSessionToken } from "@/lib/security/jwt";
 import { hashPinCode } from "@/lib/security/password";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const runtime = "nodejs";
 
+const VALID_PAYMENT_METHODS = [
+  "CASH", "MPESA", "AIRTEL_MONEY", "ORANGE_MONEY", "AFRIMONEY",
+  "ILLICOCASH", "EQUITY_BCDC", "PEPELE_MOBILE",
+  "WAVE", "MTN_MOMO", "MOOV_MONEY", "CREDIT", "CARD", "MIXED",
+];
+
 function sanitizeSyncPrice(val: any): number {
   if (val === null || val === undefined || isNaN(Number(val))) return 0;
-  const clean = Number(val);
-  return Math.max(0, clean);
+  return Math.max(0, Number(val));
 }
 
 function sanitizeSyncDebt(val: any): number {
   if (val === null || val === undefined || isNaN(Number(val))) return 0;
-  const clean = Number(val);
-  return Math.max(0, clean);
+  return Math.max(0, Number(val));
+}
+
+async function isStoreOwnedByTenant(storeId: string | undefined, tenantId: string): Promise<boolean> {
+  if (!storeId) return false;
+  const storeRec = await prisma.store.findFirst({
+    where: { id: storeId, tenantId },
+    select: { id: true },
+  });
+  return Boolean(storeRec);
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
-    const authHeader = req.headers.get("authorization") || "";
-    const bearerToken = authHeader.replace(/^Bearer\s+/i, "");
-    const cookieToken = req.cookies.get("kuettu_session_token")?.value || req.cookies.get("kuettu_admin_token")?.value;
-    const token = bearerToken || cookieToken || "";
+    const ip = getClientIp(req);
+    const token = extractRequestToken(req) || req.cookies.get("kuettu_admin_token")?.value || "";
 
     // Rate Limit: 120 sync requests per minute per IP
     const rateLimit = checkRateLimit(`sync:${ip}`, {
@@ -41,6 +51,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: rateLimit.message },
         { status: 429 }
+      );
+    }
+
+    // Mandatory JWT authentication
+    const session = token ? verifySessionToken(token) : null;
+    if (!session || !session.tenantId) {
+      return NextResponse.json(
+        { success: false, error: "Non autorisé : session valide requise pour la synchronisation" },
+        { status: 401 }
       );
     }
 
@@ -59,46 +78,43 @@ export async function POST(req: NextRequest) {
     }
 
     const rawData = parseResult.data;
+    const isSuperAdmin = session.role === "SUPER_ADMIN" && session.tenantId === "global-platform-admin";
+    const isOwnerOrManager = session.role === "OWNER" || session.role === "MANAGER" || isSuperAdmin;
+    const isOwner = session.role === "OWNER" || isSuperAdmin;
+
+    const tenantId: string = isSuperAdmin && rawData.tenantId ? rawData.tenantId : session.tenantId;
+    if (!tenantId || tenantId === "00000000-0000-4000-8000-000000000000") {
+      return NextResponse.json(
+        { success: false, error: "Organisation invalide" },
+        { status: 403 }
+      );
+    }
+
     const storeId: string = rawData.storeId;
-    let tenantId: string = rawData.tenantId || "00000000-0000-4000-8000-000000000000";
+    let isDbConnected = Boolean(process.env.DATABASE_URL);
 
-    // JWT session token validation & strict tenant scoping
-    const session = token ? verifySessionToken(token) : null;
-    if (session && session.tenantId && session.tenantId !== "global-platform-admin") {
-      // Authenticated session is the single authoritative source of truth
-      tenantId = session.tenantId;
-    } else if (rawData.tenantId && rawData.tenantId !== "00000000-0000-4000-8000-000000000000") {
-      tenantId = rawData.tenantId;
-    }
-
-    let isDbConnected = true;
-    try {
-      if (!process.env.DATABASE_URL) {
-        isDbConnected = false;
+    // Verify top-level storeId belongs to authenticated tenant (if it exists)
+    if (isDbConnected && storeId && storeId !== "00000000-0000-4000-8000-000000000001") {
+      const existingStore = await prisma.store.findUnique({
+        where: { id: storeId },
+        select: { tenantId: true },
+      });
+      if (existingStore && existingStore.tenantId !== tenantId) {
+        return NextResponse.json(
+          { success: false, error: "Accès refusé : boutique externe à votre organisation" },
+          { status: 403 }
+        );
       }
-    } catch {
-      isDbConnected = false;
     }
 
-    let refreshedToken: string | undefined = undefined;
-
-    if (session) {
-      // Re-issue a fresh token to keep the client session perpetually active
-      refreshedToken = createSessionToken({
-        userId: session.userId || "sync-user",
-        tenantId,
-        role: session.role || "OWNER",
-        storeId,
-      });
-    } else {
-      // Auto-issue session token for verified local store
-      refreshedToken = createSessionToken({
-        userId: "sync-user",
-        tenantId,
-        role: "OWNER",
-        storeId,
-      });
-    }
+    // Re-issue a fresh token ONLY for an already verified session
+    const refreshedToken = createSessionToken({
+      userId: session.userId,
+      tenantId: session.tenantId,
+      role: session.role,
+      phone: session.phone,
+      storeId: session.storeId || storeId,
+    });
 
     const lastPulledAt = rawData.lastPulledAt || undefined;
     const mutations = rawData.mutations;
@@ -107,29 +123,25 @@ export async function POST(req: NextRequest) {
     const now = new Date();
 
     if (isDbConnected) {
-      // Auto-ensure tenant and store exist in database to prevent foreign key violations
-      try {
-        await prisma.tenant.upsert({
-          where: { id: tenantId },
-          update: {},
-          create: {
-            id: tenantId,
-            name: "Organisation Client",
-            slug: `tenant-${tenantId.substring(0, 8)}`,
-            countryCode: "CD",
-            currency: "CDF",
-            plan: "PRO",
-            planStatus: "ACTIVE",
-            createdAt: now,
-            updatedAt: now,
-          },
-        });
+      // Ensure the authenticated tenant exists (without overwriting any existing fields)
+      const tenantExists = await prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { id: true },
+      });
 
-        // Only create default store record if storeId is not colliding with another tenant
-        if (storeId && storeId !== "00000000-0000-4000-8000-000000000001") {
-          await prisma.store.upsert({
+      if (!tenantExists) {
+        return NextResponse.json(
+          { success: false, error: "Organisation introuvable" },
+          { status: 404 }
+        );
+      }
+
+      // Create default store record only if it does not exist yet
+      if (storeId && storeId !== "00000000-0000-4000-8000-000000000001") {
+        await prisma.store
+          .upsert({
             where: { id: storeId },
-            update: {}, // Never hijack store tenantId
+            update: {},
             create: {
               id: storeId,
               tenantId,
@@ -138,229 +150,272 @@ export async function POST(req: NextRequest) {
               createdAt: now,
               updatedAt: now,
             },
-          });
-        }
-      } catch (upsertErr) {
-        console.warn("[Sync] Tenant/Store auto-upsert error:", upsertErr);
+          })
+          .catch(() => {});
       }
 
       for (const mutation of mutations) {
         try {
           const { id, entity, action, data } = mutation;
 
+          const resolveValidStoreId = async (candidateStoreId?: string): Promise<string | null> => {
+            const target = candidateStoreId || storeId;
+            if (!target) return null;
+            const owned = await isStoreOwnedByTenant(target, tenantId);
+            return owned ? target : null;
+          };
+
           if (entity === "product" && action === "STOCK_DELTA") {
             const payload = data as StockDeltaPayload;
-            await prisma.product.upsert({
+            const existingProduct = await prisma.product.findUnique({
               where: { id: payload.productId },
-              update: {
-                stockQuantity: {
-                  increment: payload.deltaQuantity,
-                },
-                updatedAt: now,
-                isSynced: true,
-              },
-              create: {
-                id: payload.productId,
-                tenantId: payload.tenantId || tenantId,
-                storeId: payload.storeId || storeId,
-                name: "Produit synchronisé",
-                unitPrice: 0,
-                costPrice: 0,
-                stockQuantity: Math.max(0, payload.deltaQuantity),
-                category: "Général",
-                isSynced: true,
-                createdAt: now,
-                updatedAt: now,
-              },
+              select: { tenantId: true },
             });
+
+            if (existingProduct) {
+              if (existingProduct.tenantId !== tenantId) {
+                failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+                continue;
+              }
+              await prisma.product.updateMany({
+                where: { id: payload.productId, tenantId },
+                data: {
+                  stockQuantity: { increment: Number(payload.deltaQuantity || 0) },
+                  updatedAt: now,
+                  isSynced: true,
+                },
+              });
+            } else {
+              const targetStoreId = await resolveValidStoreId(payload.storeId);
+              if (!targetStoreId) {
+                failedIds.push({ id, error: "Boutique invalide pour ce produit" });
+                continue;
+              }
+              await prisma.product.create({
+                data: {
+                  id: payload.productId,
+                  tenantId,
+                  storeId: targetStoreId,
+                  name: "Produit synchronisé",
+                  unitPrice: 0,
+                  costPrice: 0,
+                  stockQuantity: Math.max(0, Number(payload.deltaQuantity || 0)),
+                  category: "Général",
+                  isSynced: true,
+                  createdAt: now,
+                  updatedAt: now,
+                },
+              });
+            }
             syncedIds.push(id);
           } else if (entity === "product" && (action === "CREATE" || action === "UPDATE")) {
-            const cleanUnitPrice = data.unitPrice !== undefined ? sanitizeSyncPrice(data.unitPrice) : undefined;
-            const cleanCostPrice = data.costPrice !== undefined ? sanitizeSyncPrice(data.costPrice) : undefined;
-            const targetStoreId = data.storeId || storeId;
-            let resolvedTenantId = data.tenantId || tenantId;
-
-            if (targetStoreId) {
-              const storeRec = await prisma.store.findUnique({
-                where: { id: targetStoreId },
-                select: { tenantId: true },
-              });
-              if (storeRec?.tenantId) {
-                resolvedTenantId = storeRec.tenantId;
-              }
+            const existingProduct = await prisma.product.findUnique({
+              where: { id: data.id },
+              select: { tenantId: true },
+            });
+            if (existingProduct && existingProduct.tenantId !== tenantId) {
+              failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+              continue;
             }
 
-            await prisma.product.upsert({
-              where: { id: data.id },
-              update: {
-                name: data.name ?? undefined,
-                unitPrice: cleanUnitPrice,
-                costPrice: cleanCostPrice,
-                stockQuantity: data.stockQuantity !== undefined ? data.stockQuantity : undefined,
-                minStockAlert: data.minStockAlert !== undefined ? data.minStockAlert : undefined,
-                category: data.category ?? undefined,
-                barcode: data.barcode !== undefined ? data.barcode : undefined,
-                imageUrl: data.imageUrl !== undefined ? data.imageUrl : undefined,
-                isSynced: true,
-                updatedAt: now,
-              },
-              create: {
-                id: data.id,
-                tenantId: resolvedTenantId,
-                storeId: targetStoreId,
-                name: data.name || "Article",
-                unitPrice: cleanUnitPrice ?? 0,
-                costPrice: cleanCostPrice ?? 0,
-                stockQuantity: data.stockQuantity ?? 0,
-                minStockAlert: data.minStockAlert ?? 5,
-                category: data.category ?? "Général",
-                barcode: data.barcode || null,
-                imageUrl: data.imageUrl || null,
-                isSynced: true,
-                createdAt: new Date(data.createdAt || now),
-                updatedAt: now,
-              },
-            });
+            const targetStoreId = await resolveValidStoreId(data.storeId);
+            if (!targetStoreId) {
+              failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+              continue;
+            }
+
+            const cleanUnitPrice = data.unitPrice !== undefined ? sanitizeSyncPrice(data.unitPrice) : undefined;
+            const cleanCostPrice = data.costPrice !== undefined ? sanitizeSyncPrice(data.costPrice) : undefined;
+
+            if (existingProduct) {
+              await prisma.product.updateMany({
+                where: { id: data.id, tenantId },
+                data: {
+                  name: data.name ?? undefined,
+                  unitPrice: cleanUnitPrice,
+                  costPrice: cleanCostPrice,
+                  stockQuantity: data.stockQuantity !== undefined ? data.stockQuantity : undefined,
+                  minStockAlert: data.minStockAlert !== undefined ? data.minStockAlert : undefined,
+                  category: data.category ?? undefined,
+                  barcode: data.barcode !== undefined ? data.barcode : undefined,
+                  imageUrl: data.imageUrl !== undefined ? data.imageUrl : undefined,
+                  isSynced: true,
+                  updatedAt: now,
+                },
+              });
+            } else {
+              await prisma.product.create({
+                data: {
+                  id: data.id,
+                  tenantId,
+                  storeId: targetStoreId,
+                  name: data.name || "Article",
+                  unitPrice: cleanUnitPrice ?? 0,
+                  costPrice: cleanCostPrice ?? 0,
+                  stockQuantity: data.stockQuantity ?? 0,
+                  minStockAlert: data.minStockAlert ?? 5,
+                  category: data.category ?? "Général",
+                  barcode: data.barcode || null,
+                  imageUrl: data.imageUrl || null,
+                  isSynced: true,
+                  createdAt: new Date(data.createdAt || now),
+                  updatedAt: now,
+                },
+              });
+            }
             syncedIds.push(id);
           } else if (entity === "product" && action === "DELETE") {
             if (data?.id) {
-              try {
-                await prisma.product.delete({
-                  where: { id: data.id },
-                });
-              } catch {
-                // Ignore if already deleted
-              }
+              await prisma.product.deleteMany({
+                where: { id: data.id, tenantId },
+              });
             }
             syncedIds.push(id);
           } else if (entity === "customer" && (action === "CREATE" || action === "UPDATE")) {
-            const cleanDebt = data.currentDebtBalance !== undefined ? sanitizeSyncDebt(data.currentDebtBalance) : undefined;
-            const targetStoreId = data.storeId || storeId;
-            let resolvedTenantId = data.tenantId || tenantId;
-
-            if (targetStoreId) {
-              const storeRec = await prisma.store.findUnique({
-                where: { id: targetStoreId },
-                select: { tenantId: true },
-              });
-              if (storeRec?.tenantId) {
-                resolvedTenantId = storeRec.tenantId;
-              }
+            const existingCustomer = await prisma.customer.findUnique({
+              where: { id: data.id },
+              select: { tenantId: true },
+            });
+            if (existingCustomer && existingCustomer.tenantId !== tenantId) {
+              failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+              continue;
             }
 
-            await prisma.customer.upsert({
-              where: { id: data.id },
-              update: {
-                name: data.name ?? undefined,
-                phone: data.phone !== undefined ? data.phone : undefined,
-                currentDebtBalance: cleanDebt,
-                isSynced: true,
-                updatedAt: now,
-              },
-              create: {
-                id: data.id,
-                tenantId: resolvedTenantId,
-                storeId: targetStoreId,
-                name: data.name || "Client",
-                phone: data.phone || null,
-                currentDebtBalance: cleanDebt ?? 0,
-                isSynced: true,
-                createdAt: new Date(data.createdAt || now),
-                updatedAt: now,
-              },
-            });
+            const targetStoreId = await resolveValidStoreId(data.storeId);
+            if (!targetStoreId) {
+              failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+              continue;
+            }
+
+            const cleanDebt = data.currentDebtBalance !== undefined ? sanitizeSyncDebt(data.currentDebtBalance) : undefined;
+
+            if (existingCustomer) {
+              await prisma.customer.updateMany({
+                where: { id: data.id, tenantId },
+                data: {
+                  name: data.name ?? undefined,
+                  phone: data.phone !== undefined ? data.phone : undefined,
+                  currentDebtBalance: cleanDebt,
+                  isSynced: true,
+                  updatedAt: now,
+                },
+              });
+            } else {
+              await prisma.customer.create({
+                data: {
+                  id: data.id,
+                  tenantId,
+                  storeId: targetStoreId,
+                  name: data.name || "Client",
+                  phone: data.phone || null,
+                  currentDebtBalance: cleanDebt ?? 0,
+                  isSynced: true,
+                  createdAt: new Date(data.createdAt || now),
+                  updatedAt: now,
+                },
+              });
+            }
             syncedIds.push(id);
           } else if (entity === "customer" && action === "DELETE") {
             if (data?.id) {
-              try {
-                await prisma.customer.delete({
-                  where: { id: data.id },
-                });
-              } catch {
-                // Ignore if already deleted
-              }
+              await prisma.customer.deleteMany({
+                where: { id: data.id, tenantId },
+              });
             }
             syncedIds.push(id);
           } else if (entity === "sale" && action === "CREATE") {
-            // Resolve effective tenantId from Store in Postgres
-            const targetStoreId = data.storeId || storeId;
-            let resolvedTenantId = data.tenantId || tenantId;
-            if (targetStoreId) {
-              const storeRecord = await prisma.store.findUnique({
-                where: { id: targetStoreId },
-                select: { tenantId: true },
-              });
-              if (storeRecord?.tenantId) {
-                resolvedTenantId = storeRecord.tenantId;
-              }
+            const existingSale = await prisma.sale.findUnique({
+              where: { id: data.id },
+              select: { tenantId: true },
+            });
+            if (existingSale && existingSale.tenantId !== tenantId) {
+              failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+              continue;
             }
 
-            // 1. Ensure customer exists if customerId is provided
+            const targetStoreId = await resolveValidStoreId(data.storeId);
+            if (!targetStoreId) {
+              failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+              continue;
+            }
+
+            // Ensure customer exists and belongs to this tenant if customerId is provided
             let validCustomerId: string | null = null;
             if (data.customerId) {
               try {
-                const cust = await prisma.customer.upsert({
+                const existingCust = await prisma.customer.findUnique({
                   where: { id: data.customerId },
-                  update: {
-                    tenantId: resolvedTenantId,
-                  },
-                  create: {
-                    id: data.customerId,
-                    tenantId: resolvedTenantId,
-                    storeId: targetStoreId,
-                    name: data.customerName || "Client",
-                    createdAt: new Date(data.createdAt || now),
-                    updatedAt: now,
-                  },
+                  select: { id: true, tenantId: true },
                 });
-                validCustomerId = cust.id;
+                if (existingCust) {
+                  validCustomerId = existingCust.tenantId === tenantId ? existingCust.id : null;
+                } else {
+                  const cust = await prisma.customer.create({
+                    data: {
+                      id: data.customerId,
+                      tenantId,
+                      storeId: targetStoreId,
+                      name: data.customerName || "Client",
+                      createdAt: new Date(data.createdAt || now),
+                      updatedAt: now,
+                    },
+                  });
+                  validCustomerId = cust.id;
+                }
               } catch {
                 validCustomerId = null;
               }
             }
 
-            // 2. Ensure user exists if userId is provided
+            // Ensure user exists and belongs to this tenant if userId is provided
             let validUserId: string | null = null;
             if (data.userId) {
               try {
-                const usr = await prisma.user.findUnique({ where: { id: data.userId } });
+                const usr = await prisma.user.findFirst({
+                  where: { id: data.userId, tenantId },
+                  select: { id: true },
+                });
                 if (usr) validUserId = usr.id;
               } catch {
                 validUserId = null;
               }
             }
 
-            // 3. Ensure products exist for all items to prevent foreign key errors
+            // Ensure products exist and belong to this tenant for all items
             const validItems: any[] = [];
             if (data.items && Array.isArray(data.items)) {
               for (const it of data.items) {
                 const prodId = it.productId || it.product?.id || it.id;
                 if (prodId) {
                   try {
-                    await prisma.product.upsert({
+                    const existingProd = await prisma.product.findUnique({
                       where: { id: prodId },
-                      update: {
-                        tenantId: resolvedTenantId,
-                      },
-                      create: {
-                        id: prodId,
-                        tenantId: resolvedTenantId,
-                        storeId: targetStoreId,
-                        name: it.productName || it.product?.name || "Produit synchronisé",
-                        unitPrice: it.unitPrice || 0,
-                        costPrice: it.costPrice || 0,
-                        stockQuantity: 0,
-                        category: "Général",
-                        createdAt: new Date(it.createdAt || now),
-                        updatedAt: now,
-                      },
+                      select: { id: true, tenantId: true },
                     });
+                    if (existingProd) {
+                      if (existingProd.tenantId !== tenantId) continue;
+                    } else {
+                      await prisma.product.create({
+                        data: {
+                          id: prodId,
+                          tenantId,
+                          storeId: targetStoreId,
+                          name: it.productName || it.product?.name || "Produit synchronisé",
+                          unitPrice: sanitizeSyncPrice(it.unitPrice),
+                          costPrice: sanitizeSyncPrice(it.costPrice),
+                          stockQuantity: 0,
+                          category: "Général",
+                          createdAt: new Date(it.createdAt || now),
+                          updatedAt: now,
+                        },
+                      });
+                    }
                     validItems.push({
                       id: it.id || undefined,
                       productId: prodId,
-                      quantity: it.quantity || 1,
-                      unitPrice: it.unitPrice || 0,
-                      costPrice: it.costPrice ?? 0,
+                      quantity: Number(it.quantity || 1),
+                      unitPrice: sanitizeSyncPrice(it.unitPrice),
+                      costPrice: sanitizeSyncPrice(it.costPrice),
                       createdAt: new Date(it.createdAt || now),
                     });
                   } catch (itemErr) {
@@ -370,230 +425,286 @@ export async function POST(req: NextRequest) {
               }
             }
 
-            // 4. Validate paymentMethod
-            const validPaymentMethods = [
-              "CASH", "MPESA", "AIRTEL_MONEY", "ORANGE_MONEY", "AFRIMONEY",
-              "ILLICOCASH", "EQUITY_BCDC", "PEPELE_MOBILE",
-              "WAVE", "MTN_MOMO", "MOOV_MONEY", "CREDIT", "CARD", "MIXED"
-            ];
-            const paymentMethod = validPaymentMethods.includes(data.paymentMethod)
+            const paymentMethod = VALID_PAYMENT_METHODS.includes(data.paymentMethod)
               ? data.paymentMethod
               : "CASH";
 
-            // 5. Upsert the sale with guaranteed correct tenantId
-            await prisma.sale.upsert({
-              where: { id: data.id },
-              update: {
-                tenantId: resolvedTenantId,
-                storeId: targetStoreId,
-                status: data.status || "COMPLETED",
-                isSynced: true,
-                updatedAt: now,
-              },
-              create: {
-                id: data.id,
-                tenantId: resolvedTenantId,
-                storeId: targetStoreId,
-                customerId: validCustomerId,
-                userId: validUserId,
-                totalAmount: data.totalAmount || 0,
-                amountPaid: data.amountPaid || 0,
-                debtAmount: data.debtAmount ?? 0,
-                paymentMethod,
-                status: data.status || "COMPLETED",
-                receiptNumber: data.receiptNumber,
-                notes: data.notes,
-                isSynced: true,
-                createdAt: new Date(data.createdAt || now),
-                updatedAt: now,
-                items: validItems.length > 0 ? {
-                  create: validItems,
-                } : undefined,
-              },
-            });
+            if (existingSale) {
+              await prisma.sale.updateMany({
+                where: { id: data.id, tenantId },
+                data: {
+                  status: data.status || "COMPLETED",
+                  isSynced: true,
+                  updatedAt: now,
+                },
+              });
+            } else {
+              await prisma.sale.create({
+                data: {
+                  id: data.id,
+                  tenantId,
+                  storeId: targetStoreId,
+                  customerId: validCustomerId,
+                  userId: validUserId || session.userId || null,
+                  totalAmount: sanitizeSyncPrice(data.totalAmount),
+                  amountPaid: sanitizeSyncPrice(data.amountPaid),
+                  debtAmount: sanitizeSyncDebt(data.debtAmount),
+                  paymentMethod,
+                  status: data.status || "COMPLETED",
+                  receiptNumber: data.receiptNumber,
+                  notes: data.notes,
+                  isSynced: true,
+                  createdAt: new Date(data.createdAt || now),
+                  updatedAt: now,
+                  items: validItems.length > 0 ? { create: validItems } : undefined,
+                },
+              });
+            }
             syncedIds.push(id);
           } else if (entity === "debt_payment" && action === "CREATE") {
-            const targetStoreId = data.storeId || storeId;
-            let resolvedTenantId = data.tenantId || tenantId;
+            const existingPayment = await prisma.debtPayment.findUnique({
+              where: { id: data.id },
+              select: { tenantId: true },
+            });
+            if (existingPayment && existingPayment.tenantId !== tenantId) {
+              failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+              continue;
+            }
 
-            if (targetStoreId) {
-              const storeRec = await prisma.store.findUnique({
-                where: { id: targetStoreId },
-                select: { tenantId: true },
-              });
-              if (storeRec?.tenantId) {
-                resolvedTenantId = storeRec.tenantId;
-              }
+            const targetStoreId = await resolveValidStoreId(data.storeId);
+            if (!targetStoreId) {
+              failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+              continue;
             }
 
             if (data.customerId) {
-              await prisma.customer.upsert({
+              const existingCust = await prisma.customer.findUnique({
                 where: { id: data.customerId },
-                update: {},
-                create: {
-                  id: data.customerId,
-                  tenantId: resolvedTenantId,
-                  storeId: targetStoreId,
-                  name: data.customerName || "Client",
-                  createdAt: new Date(data.createdAt || now),
-                  updatedAt: now,
-                },
-              }).catch(() => {});
+                select: { tenantId: true },
+              });
+              if (existingCust && existingCust.tenantId !== tenantId) {
+                failedIds.push({ id, error: "Accès refusé (client externe)" });
+                continue;
+              }
+              if (!existingCust) {
+                await prisma.customer
+                  .create({
+                    data: {
+                      id: data.customerId,
+                      tenantId,
+                      storeId: targetStoreId,
+                      name: data.customerName || "Client",
+                      createdAt: new Date(data.createdAt || now),
+                      updatedAt: now,
+                    },
+                  })
+                  .catch(() => {});
+              }
             }
 
-            const validPaymentMethods = [
-              "CASH", "MPESA", "AIRTEL_MONEY", "ORANGE_MONEY", "AFRIMONEY",
-              "ILLICOCASH", "EQUITY_BCDC", "PEPELE_MOBILE",
-              "WAVE", "MTN_MOMO", "MOOV_MONEY", "CREDIT", "CARD", "MIXED"
-            ];
-            const paymentMethod = validPaymentMethods.includes(data.paymentMethod)
+            const paymentMethod = VALID_PAYMENT_METHODS.includes(data.paymentMethod)
               ? data.paymentMethod
               : "CASH";
 
-            await prisma.debtPayment.upsert({
-              where: { id: data.id },
-              update: {
-                isSynced: true,
-                updatedAt: now,
-              },
-              create: {
-                id: data.id,
-                tenantId: resolvedTenantId,
-                storeId: targetStoreId,
-                customerId: data.customerId,
-                amount: data.amount,
-                paymentMethod,
-                notes: data.notes,
-                isSynced: true,
-                createdAt: new Date(data.createdAt || now),
-                updatedAt: now,
-              },
-            });
+            if (existingPayment) {
+              await prisma.debtPayment.updateMany({
+                where: { id: data.id, tenantId },
+                data: { isSynced: true, updatedAt: now },
+              });
+            } else {
+              await prisma.debtPayment.create({
+                data: {
+                  id: data.id,
+                  tenantId,
+                  storeId: targetStoreId,
+                  customerId: data.customerId,
+                  amount: sanitizeSyncPrice(data.amount),
+                  paymentMethod,
+                  notes: data.notes,
+                  isSynced: true,
+                  createdAt: new Date(data.createdAt || now),
+                  updatedAt: now,
+                },
+              });
+            }
             syncedIds.push(id);
           } else if (entity === "tenant" && (action === "CREATE" || action === "UPDATE")) {
-            // CRITICAL FIX: The target tenant ID MUST strictly be the entity's data.id.
-            // Never hijack or overwrite an existing session.tenantId with data belonging to a newly created tenant!
-            const targetTenantId = data.id || (session?.tenantId && session.tenantId !== "global-platform-admin" ? session.tenantId : tenantId);
-            if (targetTenantId && targetTenantId !== "00000000-0000-4000-8000-000000000000") {
-              const isTestName = data.name && (data.name.toLowerCase().includes("sidney") || data.name.toLowerCase().includes("apple"));
-              if (!isTestName && data.name) {
-                await prisma.tenant.upsert({
-                  where: { id: targetTenantId },
-                  update: {
+            // Strictly restrict tenant updates to the authenticated OWNER of this exact tenant.
+            // Never allow modifying plan/planStatus/planExpiresAt via sync.
+            if (!isOwner) {
+              failedIds.push({ id, error: "Accès refusé : rôle Propriétaire requis" });
+              continue;
+            }
+            if (data?.id && data.id !== tenantId && !isSuperAdmin) {
+              failedIds.push({ id, error: "Accès refusé (organisation externe)" });
+              continue;
+            }
+            if (data.name) {
+              await prisma.tenant
+                .update({
+                  where: { id: tenantId },
+                  data: {
                     name: data.name || undefined,
                     phone: data.phone || undefined,
                     businessType: data.businessType ?? undefined,
                     currency: data.currency || undefined,
                     updatedAt: now,
                   },
-                  create: {
-                    id: targetTenantId,
-                    name: data.name || "Boutique",
-                    slug: `tenant-${targetTenantId.substring(0, 8)}`,
-                    phone: data.phone || undefined,
-                    businessType: data.businessType ?? undefined,
-                    currency: data.currency || "CDF",
-                    countryCode: data.countryCode || "CD",
-                    plan: data.plan || "PRO",
-                    planStatus: "ACTIVE",
-                    isActive: true,
-                    createdAt: now,
-                    updatedAt: now,
-                  },
-                }).catch(() => {});
-              }
+                })
+                .catch(() => {});
             }
             syncedIds.push(id);
           } else if (entity === "store" && (action === "CREATE" || action === "UPDATE")) {
-            const activeTenantId = data.tenantId || (session && session.tenantId !== "global-platform-admin" ? session.tenantId : null) || tenantId;
-            const isTestOwner = data.ownerName && data.ownerName.toLowerCase().includes("sidney");
-            const cleanOwner = isTestOwner ? undefined : data.ownerName;
-
-            if (data.id && activeTenantId) {
-              await prisma.store.upsert({
-                where: { id: data.id },
-                update: {
-                  name: data.name,
-                  businessType: data.businessType ?? undefined,
-                  currency: data.currency ?? "CDF",
-                  phone: data.phone,
-                  address: data.address,
-                  ownerName: cleanOwner,
-                  updatedAt: now,
-                },
-                create: {
-                  id: data.id,
-                  tenantId: activeTenantId,
-                  name: data.name || "Boutique Principale",
-                  businessType: data.businessType ?? undefined,
-                  currency: data.currency || "CDF",
-                  phone: data.phone,
-                  address: data.address,
-                  ownerName: cleanOwner,
-                  createdAt: new Date(data.createdAt || now),
-                  updatedAt: now,
-                },
-              }).catch(() => {});
+            if (!isOwnerOrManager) {
+              failedIds.push({ id, error: "Accès refusé : rôle Propriétaire ou Gérant requis" });
+              continue;
             }
 
+            if (data.id) {
+              const existingStore = await prisma.store.findUnique({
+                where: { id: data.id },
+                select: { tenantId: true },
+              });
+              if (existingStore && existingStore.tenantId !== tenantId) {
+                failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+                continue;
+              }
+              if (existingStore) {
+                await prisma.store
+                  .updateMany({
+                    where: { id: data.id, tenantId },
+                    data: {
+                      name: data.name,
+                      businessType: data.businessType ?? undefined,
+                      currency: data.currency ?? "CDF",
+                      phone: data.phone,
+                      address: data.address,
+                      ownerName: data.ownerName,
+                      updatedAt: now,
+                    },
+                  })
+                  .catch(() => {});
+              } else {
+                await prisma.store
+                  .create({
+                    data: {
+                      id: data.id,
+                      tenantId,
+                      name: data.name || "Boutique Principale",
+                      businessType: data.businessType ?? undefined,
+                      currency: data.currency || "CDF",
+                      phone: data.phone,
+                      address: data.address,
+                      ownerName: data.ownerName,
+                      createdAt: new Date(data.createdAt || now),
+                      updatedAt: now,
+                    },
+                  })
+                  .catch(() => {});
+              }
+            }
             syncedIds.push(id);
           } else if (entity === "user" && (action === "CREATE" || action === "UPDATE")) {
-            const activeTenantId = data.tenantId || (session && session.tenantId !== "global-platform-admin" ? session.tenantId : null) || tenantId;
-            const requestedRole = data.role || "CASHIER";
-            const safePin = data.pinCode
-              ? (String(data.pinCode).startsWith("pbkdf2:") ? data.pinCode : hashPinCode(String(data.pinCode)))
-              : hashPinCode("0000");
+            if (!isOwnerOrManager) {
+              failedIds.push({ id, error: "Accès refusé : rôle Propriétaire ou Gérant requis" });
+              continue;
+            }
 
-            if (data.id && activeTenantId) {
+            const requestedRole = data.role || "CASHIER";
+            if (requestedRole === "OWNER" && !isOwner) {
+              failedIds.push({ id, error: "Seul un Propriétaire peut attribuer le rôle OWNER" });
+              continue;
+            }
+
+            if (data.id) {
               try {
-                // Find existing user by ID or by phone/email to prevent unique constraint conflicts
-                let existingUser = await prisma.user.findUnique({ where: { id: data.id } }).catch(() => null);
+                let existingUser = await prisma.user.findUnique({
+                  where: { id: data.id },
+                  select: { id: true, tenantId: true, role: true },
+                });
+
+                if (existingUser && existingUser.tenantId !== tenantId) {
+                  failedIds.push({ id, error: "Accès refusé (utilisateur externe)" });
+                  continue;
+                }
+
                 if (!existingUser && (data.phone || data.email)) {
                   existingUser = await prisma.user.findFirst({
                     where: {
-                      tenantId: activeTenantId,
+                      tenantId,
                       OR: [
                         ...(data.phone ? [{ phone: data.phone }] : []),
                         ...(data.email ? [{ email: data.email }] : []),
                       ],
                     },
-                  }).catch(() => null);
+                    select: { id: true, tenantId: true, role: true },
+                  });
                 }
 
-                const targetUserId = existingUser?.id || data.id;
+                if (existingUser && existingUser.role === "OWNER" && !isOwner) {
+                  failedIds.push({ id, error: "Seul un Propriétaire peut modifier un compte OWNER" });
+                  continue;
+                }
 
-                await prisma.user.upsert({
-                  where: { id: targetUserId },
-                  update: {
-                    name: data.name || "Membre",
-                    phone: data.phone || undefined,
-                    email: data.email || undefined,
-                    pinCode: safePin,
-                    role: requestedRole,
-                    isActive: data.isActive !== undefined ? data.isActive : true,
-                    updatedAt: now,
-                  },
-                  create: {
-                    id: targetUserId,
-                    tenantId: activeTenantId,
-                    name: data.name || "Membre",
-                    phone: data.phone || undefined,
-                    email: data.email || undefined,
-                    pinCode: safePin,
-                    role: requestedRole,
-                    isActive: data.isActive !== undefined ? data.isActive : true,
-                    createdAt: new Date(data.createdAt || now),
-                    updatedAt: now,
-                  },
-                });
+                const safePin = data.pinCode
+                  ? String(data.pinCode).startsWith("pbkdf2:")
+                    ? data.pinCode
+                    : hashPinCode(String(data.pinCode))
+                  : undefined;
+
+                if (existingUser) {
+                  await prisma.user.updateMany({
+                    where: { id: existingUser.id, tenantId },
+                    data: {
+                      name: data.name || "Membre",
+                      phone: data.phone || undefined,
+                      email: data.email || undefined,
+                      ...(safePin ? { pinCode: safePin } : {}),
+                      role: requestedRole,
+                      isActive: data.isActive !== undefined ? data.isActive : true,
+                      updatedAt: now,
+                    },
+                  });
+                } else {
+                  await prisma.user.create({
+                    data: {
+                      id: data.id,
+                      tenantId,
+                      name: data.name || "Membre",
+                      phone: data.phone || undefined,
+                      email: data.email || undefined,
+                      pinCode: safePin || hashPinCode("0000"),
+                      role: requestedRole,
+                      isActive: data.isActive !== undefined ? data.isActive : true,
+                      createdAt: new Date(data.createdAt || now),
+                      updatedAt: now,
+                    },
+                  });
+                }
               } catch (userUpsertErr: any) {
                 console.warn("[Sync User Upsert Warning]:", userUpsertErr?.message);
+                failedIds.push({ id, error: userUpsertErr?.message || "Erreur utilisateur" });
+                continue;
               }
             }
             syncedIds.push(id);
           } else if (entity === "user" && action === "DELETE") {
+            if (!isOwnerOrManager) {
+              failedIds.push({ id, error: "Accès refusé : rôle Propriétaire ou Gérant requis" });
+              continue;
+            }
             if (data.id) {
-              await prisma.user.delete({ where: { id: data.id } }).catch(() => {});
+              const targetUser = await prisma.user.findFirst({
+                where: { id: data.id, tenantId },
+                select: { id: true, role: true },
+              });
+              if (targetUser) {
+                if (targetUser.role === "OWNER" && !isOwner) {
+                  failedIds.push({ id, error: "Seul un Propriétaire peut supprimer un compte OWNER" });
+                  continue;
+                }
+                await prisma.user.deleteMany({ where: { id: data.id, tenantId } });
+              }
             }
             syncedIds.push(id);
           } else {
@@ -613,11 +724,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Pull updates for this specific Tenant
+    // Pull updates for this specific authenticated Tenant (never returning pinCode/passwordHash)
     let updates: any = {};
-    if (isDbConnected && tenantId && tenantId !== "00000000-0000-4000-8000-000000000000") {
+    if (isDbConnected && tenantId) {
       try {
-        // 5-minute overlap buffer prevents multi-tab localStorage races or clock skew from skipping mobile writes
         const pullSince = lastPulledAt ? new Date(new Date(lastPulledAt).getTime() - 5 * 60 * 1000) : new Date(0);
         const [updatedProducts, updatedCustomers, updatedSales, updatedPayments, updatedTenant, updatedStores, updatedUsers] =
           await Promise.all([
@@ -658,7 +768,6 @@ export async function POST(req: NextRequest) {
                 name: true,
                 phone: true,
                 email: true,
-                pinCode: true,
                 role: true,
                 isActive: true,
                 createdAt: true,

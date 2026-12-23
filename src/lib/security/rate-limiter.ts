@@ -1,3 +1,5 @@
+import type { NextRequest } from "next/server";
+
 /**
  * In-Memory sliding-window Rate Limiter for Next.js API Routes.
  * Protects against brute-force and DDoS attacks on authentication and webhook endpoints.
@@ -9,7 +11,33 @@ interface RateLimitRecord {
   isBlockedUntil?: number;
 }
 
+const MAX_STORE_ENTRIES = 10000;
 const rateLimitStore = new Map<string, RateLimitRecord>();
+
+/**
+ * Safely extracts the client IP from a NextRequest without blindly trusting a spoofable header.
+ */
+export function getClientIp(req: NextRequest): string {
+  const reqWithIp = req as NextRequest & { ip?: string };
+  if (reqWithIp.ip && typeof reqWithIp.ip === "string") {
+    return reqWithIp.ip.trim().slice(0, 64);
+  }
+
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp.slice(0, 64);
+  }
+
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      return parts[0].slice(0, 64);
+    }
+  }
+
+  return "127.0.0.1";
+}
 
 // Clean up stale entries every 5 minutes to prevent memory leaks
 if (typeof setInterval !== "undefined") {
@@ -56,6 +84,12 @@ export function checkRateLimit(
 
   // If record does not exist or window expired, initialize new window
   if (!record || now > record.resetAt) {
+    if (!record && rateLimitStore.size >= MAX_STORE_ENTRIES) {
+      const oldestKey = rateLimitStore.keys().next().value;
+      if (oldestKey) {
+        rateLimitStore.delete(oldestKey);
+      }
+    }
     rateLimitStore.set(identifier, {
       count: 1,
       resetAt: now + options.windowMs,

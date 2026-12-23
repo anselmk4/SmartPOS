@@ -1,7 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifySuperAdmin, unauthorizedAdminResponse } from "@/lib/admin/admin-guard";
+import { hashPinCode, isHashedPin } from "@/lib/security/password";
 import crypto from "crypto";
+
+const SAFE_USER_SELECT = {
+  id: true,
+  tenantId: true,
+  name: true,
+  phone: true,
+  email: true,
+  role: true,
+  isActive: true,
+  lastLoginAt: true,
+  createdAt: true,
+  updatedAt: true,
+  tenant: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      plan: true,
+    },
+  },
+};
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,16 +62,7 @@ export async function GET(req: NextRequest) {
     const users = await prisma.user.findMany({
       where: whereClause,
       orderBy: { createdAt: "desc" },
-      include: {
-        tenant: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            plan: true,
-          },
-        },
-      },
+      select: SAFE_USER_SELECT,
     });
 
     return NextResponse.json({
@@ -92,6 +105,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const rawPin = pinCode ? String(pinCode).trim() : "1234";
+    const hashedPin = isHashedPin(rawPin) ? rawPin : hashPinCode(rawPin);
+
     const newUser = await prisma.user.create({
       data: {
         id: crypto.randomUUID(),
@@ -99,15 +115,11 @@ export async function POST(req: NextRequest) {
         name: name.trim(),
         phone: phone ? phone.trim() : null,
         email: email ? email.trim() : null,
-        pinCode: pinCode ? pinCode.trim() : "1234",
+        pinCode: hashedPin,
         role,
         isActive: true,
       },
-      include: {
-        tenant: {
-          select: { id: true, name: true, slug: true },
-        },
-      },
+      select: SAFE_USER_SELECT,
     });
 
     return NextResponse.json({
@@ -154,7 +166,10 @@ export async function PUT(req: NextRequest) {
     if (name !== undefined) updateData.name = name.trim();
     if (phone !== undefined) updateData.phone = phone ? phone.trim() : null;
     if (email !== undefined) updateData.email = email ? email.trim() : null;
-    if (pinCode !== undefined) updateData.pinCode = pinCode ? pinCode.trim() : "1234";
+    if (pinCode !== undefined) {
+      const rawPin = pinCode ? String(pinCode).trim() : "1234";
+      updateData.pinCode = isHashedPin(rawPin) ? rawPin : hashPinCode(rawPin);
+    }
     if (role !== undefined) updateData.role = role;
     if (isActive !== undefined) updateData.isActive = Boolean(isActive);
     if (tenantId !== undefined) updateData.tenantId = tenantId;
@@ -162,11 +177,7 @@ export async function PUT(req: NextRequest) {
     const updated = await prisma.user.update({
       where: { id },
       data: updateData,
-      include: {
-        tenant: {
-          select: { id: true, name: true, slug: true },
-        },
-      },
+      select: SAFE_USER_SELECT,
     });
 
     return NextResponse.json({

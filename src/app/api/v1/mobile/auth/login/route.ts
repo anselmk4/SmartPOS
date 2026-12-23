@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit, resetRateLimit } from "@/lib/security/rate-limiter";
+import { checkRateLimit, resetRateLimit, getClientIp } from "@/lib/security/rate-limiter";
 import { createAccessToken, createRefreshToken } from "@/lib/security/jwt";
-import { verifyPinCode } from "@/lib/security/password";
+import { verifyPinCode, hashPinCode, isHashedPin } from "@/lib/security/password";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,7 +27,7 @@ function toAbsoluteUrl(url: string | null | undefined, origin: string): string |
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+    const ip = getClientIp(req);
     const body = await req.json();
     const parsed = MobileLoginSchema.safeParse(body);
 
@@ -108,7 +108,12 @@ export async function POST(req: NextRequest) {
 
     await prisma.user.update({
       where: { id: matchedUser.id },
-      data: { lastLoginAt: new Date() },
+      data: {
+        lastLoginAt: new Date(),
+        ...(verifyPinCode(cleanSecret, matchedUser.pinCode) && !isHashedPin(matchedUser.pinCode)
+          ? { pinCode: hashPinCode(cleanSecret) }
+          : {}),
+      },
     });
 
     const [stores, users] = await Promise.all([

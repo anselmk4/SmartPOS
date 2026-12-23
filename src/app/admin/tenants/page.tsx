@@ -541,8 +541,11 @@ export default function AdminTenantsPage() {
     try {
       if (securityModal.actionType === "DELETE") {
         const res = await adminFetch(
-          `/api/v1/admin/tenants?id=${ten.id}&adminPassword=${encodeURIComponent(adminPassword)}`,
-          { method: "DELETE" }
+          `/api/v1/admin/tenants?id=${encodeURIComponent(ten.id)}`,
+          {
+            method: "DELETE",
+            headers: { "x-admin-password": adminPassword },
+          }
         );
         if (res.success) {
           showToast(res.message || t(`Boutique "${ten.name}" supprimée de Supabase.`, `Store "${ten.name}" deleted from Supabase.`));

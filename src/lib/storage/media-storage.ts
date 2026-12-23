@@ -42,9 +42,17 @@ export async function uploadMediaFile(
       }
     }
 
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("kuettu_session_token") || localStorage.getItem("kuettu_admin_token")
+        : null;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
     const response = await fetch(apiUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
+      credentials: "include",
       body: JSON.stringify({
         base64Data,
         fileName,

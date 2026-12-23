@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase/supabase-client";
-import { checkRateLimit } from "@/lib/security/rate-limiter";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limiter";
+import { extractRequestToken, verifySessionToken } from "@/lib/security/jwt";
+import { verifySuperAdmin } from "@/lib/admin/admin-guard";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,10 +11,24 @@ const BUCKET_NAME = "smartpos-media";
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+    const ip = getClientIp(req);
+
+    // Mandatory authentication (Merchant session OR Super Admin)
+    const token = extractRequestToken(req);
+    const session = token ? verifySessionToken(token) : null;
+    const superAdmin = verifySuperAdmin(req);
+
+    if ((!session || !session.tenantId) && !superAdmin.authenticated) {
+      return NextResponse.json(
+        { success: false, error: "Non autorisé : session valide requise pour téléverser un fichier" },
+        { status: 401 }
+      );
+    }
+
+    const tenantPrefix = superAdmin.authenticated && !session ? "admin" : session!.tenantId;
 
     // Rate Limit: 40 uploads per minute per IP
-    const rateLimit = checkRateLimit(`upload:${ip}`, {
+    const rateLimit = checkRateLimit(`upload:${ip}:${tenantPrefix}`, {
       limit: 40,
       windowMs: 60 * 1000,
       blockDurationMs: 10 * 60 * 1000,
@@ -29,7 +45,9 @@ export async function POST(req: NextRequest) {
     const { base64Data, fileName, folder = "products" } = body;
 
     const ALLOWED_FOLDERS = ["products", "stores", "avatars", "receipts", "logos", "branding", "expenses"];
-    const safeFolder = ALLOWED_FOLDERS.includes(String(folder || "").trim().toLowerCase()) ? String(folder).trim().toLowerCase() : "products";
+    const safeFolder = ALLOWED_FOLDERS.includes(String(folder || "").trim().toLowerCase())
+      ? String(folder).trim().toLowerCase()
+      : "products";
 
     if (!base64Data) {
       return NextResponse.json(
@@ -84,12 +102,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Force extension to match detected magic bytes (never trust user-supplied extension)
     const ext = isPng ? "png" : isWebp ? "webp" : "jpg";
-    const safeFileName = fileName
-      ? `${Date.now()}-${fileName.replace(/[^a-zA-Z0-9.-]/g, "_")}`
-      : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${ext}`;
+    const baseName = fileName
+      ? String(fileName)
+          .replace(/\.[^/.]+$/, "")
+          .replace(/[^a-zA-Z0-9_-]/g, "_")
+          .slice(0, 60)
+      : Math.random().toString(36).substring(2, 9);
+    const safeFileName = `${Date.now()}-${baseName || "img"}.${ext}`;
 
-    const filePath = `${safeFolder}/${safeFileName}`;
+    const safeTenantPrefix = tenantPrefix.replace(/[^a-zA-Z0-9_-]/g, "");
+    const filePath = `${safeTenantPrefix}/${safeFolder}/${safeFileName}`;
 
     // Upload to Supabase Storage
     const { data: uploadData, error: uploadError } = await supabase.storage
@@ -101,7 +125,6 @@ export async function POST(req: NextRequest) {
 
     if (uploadError) {
       console.warn("[Supabase Storage] Upload warning:", uploadError.message);
-      // If storage upload fails, return fallback
       return NextResponse.json({
         success: true,
         url: base64Data,

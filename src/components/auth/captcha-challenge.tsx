@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { ShieldCheck, RefreshCw, CheckCircle2, AlertCircle, Lock } from "lucide-react";
+import { getApiEndpoint } from "@/lib/auth/auth-context";
 
 export interface CaptchaValidationState {
   isValid: boolean;
@@ -25,50 +26,49 @@ export function CaptchaChallenge({ onValidationChange, className = "" }: Captcha
   const [honeypotValue, setHoneypotValue] = useState<string>("");
   const [isRotating, setIsRotating] = useState(false);
 
-  // Generate a fresh random challenge
-  const generateChallenge = useCallback(() => {
+  // Generate a fresh server-signed random challenge
+  const generateChallenge = useCallback(async () => {
     setIsRotating(true);
-    const ops: Array<"+" | "-" | "×"> = ["+", "-", "×"];
-    const op = ops[Math.floor(Math.random() * ops.length)];
-    let n1 = 0;
-    let n2 = 0;
-    let expected = 0;
-
-    if (op === "+") {
-      n1 = Math.floor(Math.random() * 12) + 2; // 2 to 13
-      n2 = Math.floor(Math.random() * 9) + 1; // 1 to 9
-      expected = n1 + n2;
-    } else if (op === "-") {
-      n1 = Math.floor(Math.random() * 15) + 6; // 6 to 20
-      n2 = Math.floor(Math.random() * 5) + 1; // 1 to 5
-      expected = n1 - n2;
-    } else {
-      // multiplication
-      n1 = Math.floor(Math.random() * 6) + 2; // 2 to 7
-      n2 = Math.floor(Math.random() * 5) + 2; // 2 to 6
-      expected = n1 * n2;
-    }
-
-    setNum1(n1);
-    setNum2(n2);
-    setOperator(op);
-    setExpectedAnswer(expected);
     setUserAnswer("");
 
-    // Create a client token for verification
-    const token = typeof window !== "undefined"
-      ? btoa(JSON.stringify({ n1, n2, op, expected, timestamp: Date.now() }))
-      : "";
-    setCaptchaToken(token);
+    try {
+      const apiUrl = getApiEndpoint("/api/v1/auth/captcha");
+      const res = await fetch(apiUrl, { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Captcha indisponible");
+      }
+      const data = await res.json();
+      if (data.success && data.captchaToken) {
+        const n1 = Number(data.num1);
+        const n2 = Number(data.num2);
+        const op: "+" | "-" | "×" = data.op === "-" ? "-" : data.op === "×" ? "×" : "+";
+        const expected = op === "+" ? n1 + n2 : op === "-" ? n1 - n2 : n1 * n2;
 
-    onValidationChange({
-      isValid: false,
-      captchaToken: token,
-      captchaAnswer: "",
-      honeypot: honeypotValue,
-    });
+        setNum1(n1);
+        setNum2(n2);
+        setOperator(op);
+        setExpectedAnswer(expected);
+        setCaptchaToken(data.captchaToken);
 
-    setTimeout(() => setIsRotating(false), 400);
+        onValidationChange({
+          isValid: false,
+          captchaToken: data.captchaToken,
+          captchaAnswer: "",
+          honeypot: honeypotValue,
+        });
+      }
+    } catch {
+      // Clear token on failure so user can retry fetching a signed challenge
+      setCaptchaToken("");
+      onValidationChange({
+        isValid: false,
+        captchaToken: "",
+        captchaAnswer: "",
+        honeypot: honeypotValue,
+      });
+    } finally {
+      setTimeout(() => setIsRotating(false), 400);
+    }
   }, [honeypotValue, onValidationChange]);
 
   useEffect(() => {

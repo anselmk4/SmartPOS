@@ -1,13 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { extractRequestToken, verifySessionToken } from "@/lib/security/jwt";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { tenantId, reason = "Demande d'annulation utilisateur" } = body;
+    const token = extractRequestToken(req);
+    const session = verifySessionToken(token);
+    if (!session || !session.tenantId) {
+      return NextResponse.json(
+        { success: false, error: "Non autorisé : session valide requise" },
+        { status: 401 }
+      );
+    }
+
+    if (session.role !== "OWNER" && session.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { success: false, error: "Accès refusé : seul le Propriétaire peut annuler l'abonnement" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const tenantId =
+      session.role === "SUPER_ADMIN" && body.tenantId ? body.tenantId : session.tenantId;
 
     if (!tenantId) {
       return NextResponse.json(

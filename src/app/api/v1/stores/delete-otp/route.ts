@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifySessionToken } from "@/lib/security/jwt";
+import { verifySessionToken, extractRequestToken } from "@/lib/security/jwt";
 import { triggerDeleteStoreOtp } from "@/lib/services/otp-service";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limiter";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -12,10 +13,17 @@ export const runtime = "nodejs";
  */
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization") || "";
-    const bearerToken = authHeader.replace(/^Bearer\s+/i, "");
-    const cookieToken = req.cookies.get("kuettu_session_token")?.value;
-    const token = bearerToken || cookieToken || "";
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`delete-store-otp:${ip}`, {
+      limit: 5,
+      windowMs: 10 * 60 * 1000,
+      blockDurationMs: 15 * 60 * 1000,
+    });
+    if (!rate.success) {
+      return NextResponse.json({ success: false, error: rate.message }, { status: 429 });
+    }
+
+    const token = extractRequestToken(req);
 
     const session = token ? verifySessionToken(token) : null;
     if (!session || !session.userId || !session.tenantId) {
@@ -108,7 +116,7 @@ export async function POST(req: NextRequest) {
       success: true,
       message: `Code de confirmation envoyé avec succès à l'adresse e-mail : ${targetEmail}`,
       email: targetEmail,
-      simulatedCode: otpRes.simulatedCode,
+      simulatedCode: process.env.NODE_ENV !== "production" ? otpRes.simulatedCode : undefined,
     });
   } catch (error: any) {
     console.error("[Delete Store OTP Route Error]:", error);

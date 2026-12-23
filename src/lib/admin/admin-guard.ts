@@ -3,7 +3,14 @@ import { verifySessionToken, SessionPayload } from "@/lib/security/jwt";
 import crypto from "crypto";
 
 export function getAdminPassword(): string {
-  return process.env.ADMIN_PASSWORD || "Password1!";
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("[Security Critical] Variable ADMIN_PASSWORD obligatoire en production.");
+    }
+    return "Password1!";
+  }
+  return password;
 }
 
 export function validateAdminPassword(password: string): boolean {

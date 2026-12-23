@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   server: {
     url: "https://globalpos.app",
     androidScheme: "https",
-    cleartext: true,
+    cleartext: false,
   },
   plugins: {
     StatusBar: {

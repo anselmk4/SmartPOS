@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { checkPawaPayDepositStatus } from "@/lib/payments/pawapay-client";
 import { sendPaymentNotificationEmail } from "@/lib/services/email-service";
 import { handlePaymentConversion } from "@/lib/services/affiliate-service";
-import type { SubscriptionPlan, PaymentMethod } from "@/lib/shared/types";
+import { extractRequestToken, verifySessionToken } from "@/lib/security/jwt";
+import type { PaymentMethod } from "@/lib/shared/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,10 +27,17 @@ function mapProviderToPaymentMethod(providerOrOp?: string | null): PaymentMethod
 
 export async function GET(req: NextRequest) {
   try {
+    const token = extractRequestToken(req);
+    const session = verifySessionToken(token);
+    if (!session || !session.tenantId) {
+      return NextResponse.json(
+        { success: false, error: "Non autorisé : session valide requise" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const depositId = searchParams.get("depositId");
-    const tenantId = searchParams.get("tenantId");
-    const plan = (searchParams.get("plan") || "PRO") as SubscriptionPlan;
     const operatorParam = searchParams.get("operator");
 
     if (!depositId) {
@@ -39,10 +47,30 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const existingSub = await prisma.subscription.findFirst({
+      where: { transactionId: depositId },
+    });
+
+    if (!existingSub) {
+      return NextResponse.json(
+        { success: false, error: "Transaction introuvable" },
+        { status: 404 }
+      );
+    }
+
+    if (session.role !== "SUPER_ADMIN" && existingSub.tenantId !== session.tenantId) {
+      return NextResponse.json(
+        { success: false, error: "Accès refusé à cette transaction" },
+        { status: 403 }
+      );
+    }
+
+    const tenantId = existingSub.tenantId;
+    const plan = existingSub.plan;
+
     const checkRes = await checkPawaPayDepositStatus(depositId);
     const status = String(checkRes.status || "").toUpperCase();
 
-    // Detect actual provider from PawaPay response data or client param
     const detectedProvider =
       checkRes.raw?.data?.payer?.accountDetails?.provider ||
       checkRes.raw?.payer?.accountDetails?.provider ||
@@ -51,88 +79,73 @@ export async function GET(req: NextRequest) {
       operatorParam;
 
     const paymentMethod = mapProviderToPaymentMethod(detectedProvider);
-
     const now = new Date();
-    const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const durationMs = Math.max(
+      30 * 24 * 60 * 60 * 1000,
+      new Date(existingSub.periodEnd).getTime() - new Date(existingSub.periodStart).getTime()
+    );
+    const periodEnd = new Date(now.getTime() + durationMs);
 
     // If completed / success
     if (status === "COMPLETED" || status === "SUCCESS") {
-      if (tenantId) {
-        try {
-          const updatedTenant = await prisma.tenant.update({
-            where: { id: tenantId },
-            data: {
-              plan,
-              planStatus: "ACTIVE",
-              planExpiresAt: periodEnd,
-              updatedAt: now,
-            },
-            include: { users: true, stores: true },
-          });
+      const payAmount = Number(checkRes.amount || checkRes.raw?.data?.amount || 0);
+      const payCurrency = checkRes.currency || checkRes.raw?.data?.currency || existingSub.currency;
 
-          const payAmount = Number(checkRes.amount || checkRes.raw?.data?.amount || 0);
-          const payCurrency = checkRes.currency || checkRes.raw?.data?.currency || updatedTenant.currency || "CDF";
+      if (existingSub.amount > 0 && payAmount < existingSub.amount * 0.99) {
+        return NextResponse.json(
+          {
+            success: false,
+            completed: false,
+            failed: true,
+            error: "Le montant payé ne correspond pas au tarif du forfait sélectionné.",
+          },
+          { status: 400 }
+        );
+      }
 
-          const existingSub = await prisma.subscription.findFirst({
-            where: { transactionId: depositId },
-          });
+      const alreadyActive = existingSub.paymentStatus === "ACTIVE";
 
-          const alreadyActive = existingSub?.paymentStatus === "ACTIVE";
+      const updatedTenant = await prisma.tenant.update({
+        where: { id: tenantId },
+        data: {
+          plan,
+          planStatus: "ACTIVE",
+          planExpiresAt: alreadyActive ? existingSub.periodEnd : periodEnd,
+          updatedAt: now,
+        },
+        include: { users: true, stores: true },
+      });
 
-          if (existingSub) {
-            if (!alreadyActive) {
-              await prisma.subscription.update({
-                where: { id: existingSub.id },
-                data: {
-                  paymentStatus: "ACTIVE",
-                  paymentMethod,
-                  periodStart: now,
-                  periodEnd,
-                },
-              });
-            }
-          } else {
-            await prisma.subscription.create({
-              data: {
-                tenantId,
-                plan,
-                amount: payAmount,
-                currency: payCurrency,
-                paymentMethod,
-                paymentStatus: "ACTIVE",
-                transactionId: depositId,
-                periodStart: now,
-                periodEnd,
-              },
-            });
-          }
+      if (!alreadyActive) {
+        await prisma.subscription.update({
+          where: { id: existingSub.id },
+          data: {
+            paymentStatus: "ACTIVE",
+            paymentMethod,
+            periodStart: now,
+            periodEnd,
+          },
+        });
 
-          if (!alreadyActive) {
-            // Trigger Gamified Affiliate Conversion & Reward Calculation
-            handlePaymentConversion(tenantId, payAmount, depositId).catch((affErr) => {
-              console.warn("[PawaPay Status] Affiliate conversion processing note:", affErr.message);
-            });
+        handlePaymentConversion(tenantId, payAmount || existingSub.amount, depositId).catch((affErr) => {
+          console.warn("[PawaPay Status] Affiliate conversion processing note:", affErr.message);
+        });
 
-            // Send payment notification email to kuettusocial@gmail.com and CC info@kuettu.com
-            const ownerEmail = updatedTenant.users?.find((u) => u.role === "OWNER")?.email || updatedTenant.users?.[0]?.email;
-            sendPaymentNotificationEmail({
-              tenantName: updatedTenant.name,
-              storeName: updatedTenant.stores?.[0]?.name,
-              customerEmail: ownerEmail,
-              amount: payAmount,
-              currency: payCurrency,
-              paymentMethod,
-              transactionId: depositId,
-              plan,
-              periodEnd,
-              notes: `Paiement PawaPay Mobile Money confirmé via Vérification d'état (${detectedProvider || paymentMethod})`,
-            }).catch((emailErr) => {
-              console.error("[PawaPay Status] Failed to send payment notification email:", emailErr);
-            });
-          }
-        } catch (dbErr: any) {
-          console.warn("[PawaPay Status Check] DB update error:", dbErr.message);
-        }
+        const ownerEmail = updatedTenant.users?.find((u) => u.role === "OWNER")?.email || updatedTenant.users?.[0]?.email;
+        sendPaymentNotificationEmail({
+          tenantName: updatedTenant.name,
+          storeName: updatedTenant.stores?.[0]?.name,
+          customerEmail: ownerEmail,
+          amount: payAmount || existingSub.amount,
+          currency: payCurrency,
+          paymentMethod,
+          transactionId: depositId,
+          plan,
+          periodEnd,
+          notes: `Paiement PawaPay Mobile Money confirmé via Vérification d'état (${detectedProvider || paymentMethod})`,
+        }).catch((emailErr) => {
+          console.error("[PawaPay Status] Failed to send payment notification email:", emailErr);
+        });
       }
 
       return NextResponse.json({
@@ -141,28 +154,22 @@ export async function GET(req: NextRequest) {
         failed: false,
         status,
         paymentMethod,
-        planExpiresAt: periodEnd.toISOString(),
+        planExpiresAt: (alreadyActive ? existingSub.periodEnd : periodEnd).toISOString(),
         message: `Paiement Mobile Money confirmé ! Forfait ${plan} activé avec succès.`,
       });
     }
 
     // If failed / rejected
     if (status === "FAILED" || status === "REJECTED" || status === "EXPIRED") {
-      if (tenantId) {
-        try {
-          await prisma.subscription.updateMany({
-            where: {
-              tenantId,
-              transactionId: depositId,
-            },
-            data: {
-              paymentStatus: "PAST_DUE",
-            },
-          });
-        } catch (dbErr) {
-          // ignore
-        }
-      }
+      await prisma.subscription.updateMany({
+        where: {
+          id: existingSub.id,
+          tenantId,
+        },
+        data: {
+          paymentStatus: "PAST_DUE",
+        },
+      });
 
       return NextResponse.json({
         success: false,
@@ -173,7 +180,6 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Still processing (SUBMITTED, ACCEPTED, IN_RECONCILIATION)
     return NextResponse.json({
       success: true,
       completed: false,

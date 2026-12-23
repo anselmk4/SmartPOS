@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SyncPushRequestSchema } from "@/lib/shared/schemas";
-import { verifySessionToken } from "@/lib/security/jwt";
-import { checkRateLimit } from "@/lib/security/rate-limiter";
+import { extractRequestToken, verifySessionToken } from "@/lib/security/jwt";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limiter";
 import type { StockDeltaPayload } from "@/lib/shared/types";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ const VALID_PAYMENT_METHODS = new Set([
  */
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+    const ip = getClientIp(req);
     const rate = checkRateLimit(`sync-push:${ip}`, {
       limit: 120,
       windowMs: 60 * 1000,
@@ -41,8 +41,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: rate.message }, { status: 429 });
     }
 
-    const authHeader = req.headers.get("authorization") || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "") || req.cookies.get("kuettu_session_token")?.value || "";
+    const token = extractRequestToken(req);
     const session = verifySessionToken(token);
 
     if (!session || !session.tenantId) {
@@ -67,6 +66,21 @@ export async function POST(req: NextRequest) {
 
     const tenantId = session.tenantId;
     const storeId = parsed.data.storeId;
+
+    // Verify storeId belongs to authenticated tenant
+    if (storeId) {
+      const ownedStore = await prisma.store.findFirst({
+        where: { id: storeId, tenantId },
+        select: { id: true },
+      });
+      if (!ownedStore) {
+        return NextResponse.json(
+          { success: false, error: "Boutique non autorisée pour cette organisation" },
+          { status: 403 }
+        );
+      }
+    }
+
     const now = new Date();
     const syncedIds: string[] = [];
     const failedIds: Array<{ id: string; error: string }> = [];
@@ -87,6 +101,24 @@ export async function POST(req: NextRequest) {
           });
           syncedIds.push(id);
         } else if (entity === "product" && (action === "CREATE" || action === "UPDATE")) {
+          const existingProduct = data?.id
+            ? await prisma.product.findUnique({ where: { id: data.id }, select: { tenantId: true } })
+            : null;
+          if (existingProduct && existingProduct.tenantId !== tenantId) {
+            failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+            continue;
+          }
+
+          let targetStoreId = storeId;
+          if (data.storeId && data.storeId !== storeId) {
+            const owned = await prisma.store.findFirst({ where: { id: data.storeId, tenantId }, select: { id: true } });
+            if (!owned) {
+              failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+              continue;
+            }
+            targetStoreId = data.storeId;
+          }
+
           await prisma.product.upsert({
             where: { id: data.id },
             update: {
@@ -104,7 +136,7 @@ export async function POST(req: NextRequest) {
             create: {
               id: data.id,
               tenantId,
-              storeId: data.storeId || storeId,
+              storeId: targetStoreId,
               name: data.name || "Article",
               unitPrice: Math.max(0, Number(data.unitPrice || 0)),
               costPrice: Math.max(0, Number(data.costPrice || 0)),
@@ -125,6 +157,24 @@ export async function POST(req: NextRequest) {
           }
           syncedIds.push(id);
         } else if (entity === "customer" && (action === "CREATE" || action === "UPDATE")) {
+          const existingCustomer = data?.id
+            ? await prisma.customer.findUnique({ where: { id: data.id }, select: { tenantId: true } })
+            : null;
+          if (existingCustomer && existingCustomer.tenantId !== tenantId) {
+            failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+            continue;
+          }
+
+          let targetStoreId = storeId;
+          if (data.storeId && data.storeId !== storeId) {
+            const owned = await prisma.store.findFirst({ where: { id: data.storeId, tenantId }, select: { id: true } });
+            if (!owned) {
+              failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+              continue;
+            }
+            targetStoreId = data.storeId;
+          }
+
           await prisma.customer.upsert({
             where: { id: data.id },
             update: {
@@ -140,7 +190,7 @@ export async function POST(req: NextRequest) {
             create: {
               id: data.id,
               tenantId,
-              storeId: data.storeId || storeId,
+              storeId: targetStoreId,
               name: data.name || "Client",
               phone: data.phone || null,
               currentDebtBalance: Math.max(0, Number(data.currentDebtBalance || 0)),
@@ -151,6 +201,24 @@ export async function POST(req: NextRequest) {
           });
           syncedIds.push(id);
         } else if (entity === "sale" && action === "CREATE") {
+          const existingSale = data?.id
+            ? await prisma.sale.findUnique({ where: { id: data.id }, select: { tenantId: true } })
+            : null;
+          if (existingSale && existingSale.tenantId !== tenantId) {
+            failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+            continue;
+          }
+
+          let targetStoreId = storeId;
+          if (data.storeId && data.storeId !== storeId) {
+            const owned = await prisma.store.findFirst({ where: { id: data.storeId, tenantId }, select: { id: true } });
+            if (!owned) {
+              failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+              continue;
+            }
+            targetStoreId = data.storeId;
+          }
+
           const paymentMethod = VALID_PAYMENT_METHODS.has(data.paymentMethod)
             ? data.paymentMethod
             : "CASH";
@@ -179,7 +247,7 @@ export async function POST(req: NextRequest) {
             create: {
               id: data.id,
               tenantId,
-              storeId: data.storeId || storeId,
+              storeId: targetStoreId,
               customerId: data.customerId || null,
               userId: data.userId || session.userId || null,
               totalAmount: Math.max(0, Number(data.totalAmount || 0)),
@@ -197,6 +265,24 @@ export async function POST(req: NextRequest) {
           });
           syncedIds.push(id);
         } else if (entity === "debt_payment" && action === "CREATE") {
+          const existingPayment = data?.id
+            ? await prisma.debtPayment.findUnique({ where: { id: data.id }, select: { tenantId: true } })
+            : null;
+          if (existingPayment && existingPayment.tenantId !== tenantId) {
+            failedIds.push({ id, error: "Accès refusé (ressource externe)" });
+            continue;
+          }
+
+          let targetStoreId = storeId;
+          if (data.storeId && data.storeId !== storeId) {
+            const owned = await prisma.store.findFirst({ where: { id: data.storeId, tenantId }, select: { id: true } });
+            if (!owned) {
+              failedIds.push({ id, error: "Accès refusé (boutique externe)" });
+              continue;
+            }
+            targetStoreId = data.storeId;
+          }
+
           const paymentMethod = VALID_PAYMENT_METHODS.has(data.paymentMethod)
             ? data.paymentMethod
             : "CASH";
@@ -207,7 +293,7 @@ export async function POST(req: NextRequest) {
             create: {
               id: data.id,
               tenantId,
-              storeId: data.storeId || storeId,
+              storeId: targetStoreId,
               customerId: data.customerId,
               amount: Math.max(0, Number(data.amount || 0)),
               paymentMethod,

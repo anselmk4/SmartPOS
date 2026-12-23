@@ -88,7 +88,10 @@ function BillingPageContent() {
   useEffect(() => {
     if (tenant?.id) {
       setIsLoadingHistory(true);
-      fetch(`/api/v1/payments/subscriptions?tenantId=${tenant.id}`)
+      const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      fetch(`/api/v1/payments/subscriptions`, { headers, credentials: "include" })
         .then((res) => res.json())
         .then(async (data) => {
           if (data.success && data.subscriptions) {
@@ -662,7 +665,10 @@ function BillingPageContent() {
           <button
             onClick={() => {
               if (tenant?.id) {
-                fetch(`/api/v1/payments/subscriptions?tenantId=${tenant.id}`)
+                const token = typeof window !== "undefined" ? localStorage.getItem("kuettu_session_token") : null;
+                const headers: Record<string, string> = {};
+                if (token) headers["Authorization"] = `Bearer ${token}`;
+                fetch(`/api/v1/payments/subscriptions`, { headers, credentials: "include" })
                   .then((res) => res.json())
                   .then((d) => d.success && setCloudSubscriptions(d.subscriptions));
               }

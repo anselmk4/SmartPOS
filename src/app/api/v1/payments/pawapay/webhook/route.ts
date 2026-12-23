@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkPawaPayDepositStatus } from "@/lib/payments/pawapay-client";
+import { PLAN_PRICES } from "@/lib/payments/pawapay-config";
 import { sendPaymentNotificationEmail } from "@/lib/services/email-service";
 import { handlePaymentConversion } from "@/lib/services/affiliate-service";
 import type { SubscriptionPlan, PaymentMethod } from "@/lib/shared/types";
@@ -30,8 +31,16 @@ export async function POST(req: NextRequest) {
     const rawBody = await req.text();
     const signatureHeader = req.headers.get("x-pawapay-signature") || req.headers.get("authorization");
     const secret = process.env.PAWAPAY_WEBHOOK_SECRET;
+    const isProduction = process.env.NODE_ENV === "production";
 
-    // 1. Mandatory Signature Verification if PAWAPAY_WEBHOOK_SECRET is configured
+    // 1. Mandatory Signature Verification in production (and whenever secret is configured)
+    if (!secret && isProduction) {
+      return NextResponse.json(
+        { received: false, error: "Configuration webhook PawaPay manquante sur le serveur" },
+        { status: 500 }
+      );
+    }
+
     if (secret) {
       if (!signatureHeader) {
         return NextResponse.json(
@@ -64,18 +73,22 @@ export async function POST(req: NextRequest) {
     }
 
     const body = JSON.parse(rawBody);
-    const { depositId, payoutId, refundId, checkoutId, paymentId, status, metadata, customData, eventType, event } = body;
+    const { depositId, payoutId, refundId, checkoutId, paymentId, status, metadata, customData, event } = body;
     const transactionId = depositId || payoutId || refundId || checkoutId || paymentId || body.id;
 
     if (!transactionId) {
       return NextResponse.json({ received: false, error: "Identifiant de transaction manquant" }, { status: 400 });
     }
 
-    let tenantId = metadata?.tenantId || customData?.tenantId;
-    let plan = (metadata?.plan || customData?.plan || "PRO") as SubscriptionPlan;
+    // Look up stored pending subscription first — it is the authoritative source of tenantId, plan, and amount
+    const existingSub = await prisma.subscription.findFirst({
+      where: { transactionId },
+    });
 
-    // Handle array metadata format [{ tenantId: "..." }, { plan: "..." }]
-    if (Array.isArray(metadata)) {
+    let tenantId = existingSub?.tenantId || metadata?.tenantId || customData?.tenantId;
+    let plan = (existingSub?.plan || metadata?.plan || customData?.plan || "PRO") as SubscriptionPlan;
+
+    if (!existingSub && Array.isArray(metadata)) {
       for (const item of metadata) {
         if (item.tenantId) tenantId = item.tenantId;
         if (item.plan) plan = item.plan as SubscriptionPlan;
@@ -84,39 +97,41 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Fallback: look up pending subscription by transactionId
-    if (!tenantId && transactionId) {
-      const pendingSub = await prisma.subscription.findFirst({
-        where: { transactionId },
-      });
-      if (pendingSub) {
-        tenantId = pendingSub.tenantId;
-        plan = pendingSub.plan;
-      }
-    }
-
     let currentStatus = String(status || event || "").toUpperCase();
+    let verifiedAmount: number | null = null;
+    let verifiedCurrency: string | null = null;
+    let verifiedRaw: any = null;
 
-    // 2. Direct Server-Side Verification against PawaPay official API
-    // If webhook reports completion, verify directly with PawaPay to ensure 100% authentic callback
+    // 2. Direct Server-Side Verification against PawaPay official API (never fall back to caller status in production)
     const targetDepositId = depositId || transactionId;
     if (targetDepositId) {
       try {
         const verified = await checkPawaPayDepositStatus(targetDepositId);
         if (verified.status && verified.status !== "UNKNOWN") {
           currentStatus = verified.status.toUpperCase();
-        } else if (process.env.NODE_ENV === "production" && !verified.status) {
+          verifiedAmount = verified.amount !== undefined ? Number(verified.amount) : null;
+          verifiedCurrency = verified.currency || null;
+          verifiedRaw = verified.raw;
+        } else if (isProduction) {
           return NextResponse.json(
             { received: false, error: "Impossible de vérifier la transaction auprès de PawaPay" },
             { status: 400 }
           );
         }
       } catch (verErr: any) {
-        console.warn("[PawaPay Webhook] Direct re-query note:", verErr.message);
+        console.warn("[PawaPay Webhook] Direct re-query failed:", verErr.message);
+        if (isProduction) {
+          return NextResponse.json(
+            { received: false, error: "Échec de vérification auprès de l'API PawaPay" },
+            { status: 502 }
+          );
+        }
       }
     }
 
     const detectedProvider =
+      verifiedRaw?.data?.payer?.accountDetails?.provider ||
+      verifiedRaw?.payer?.accountDetails?.provider ||
       body.payer?.accountDetails?.provider ||
       body.correspondent ||
       body.provider;
@@ -124,69 +139,72 @@ export async function POST(req: NextRequest) {
 
     if (tenantId) {
       const now = new Date();
-      const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const durationMs = existingSub
+        ? Math.max(
+            30 * 24 * 60 * 60 * 1000,
+            new Date(existingSub.periodEnd).getTime() - new Date(existingSub.periodStart).getTime()
+          )
+        : 30 * 24 * 60 * 60 * 1000;
+      const periodEnd = new Date(now.getTime() + durationMs);
 
       if (currentStatus === "COMPLETED" || currentStatus === "SUCCESS" || currentStatus === "DEPOSIT_COMPLETED") {
-        // Activate tenant plan
+        const payCurrency = verifiedCurrency || existingSub?.currency || body.currency || "CDF";
+        const expectedAmount = existingSub?.amount ?? (PLAN_PRICES[plan]?.[payCurrency] ?? 0);
+        const payAmount = verifiedAmount !== null && !isNaN(verifiedAmount) ? verifiedAmount : Number(body.amount || 0);
+
+        if (expectedAmount > 0 && payAmount < expectedAmount * 0.99) {
+          return NextResponse.json(
+            { received: false, error: "Montant confirmé inférieur au tarif du forfait" },
+            { status: 400 }
+          );
+        }
+
+        const alreadyActive = existingSub?.paymentStatus === "ACTIVE";
+
         const updatedTenant = await prisma.tenant.update({
           where: { id: tenantId },
           data: {
             plan,
             planStatus: "ACTIVE",
-            planExpiresAt: periodEnd,
+            planExpiresAt: alreadyActive && existingSub ? existingSub.periodEnd : periodEnd,
             updatedAt: now,
           },
           include: { users: true, stores: true },
         });
 
-        const payAmount = Number(body.amount || 0);
-        const payCurrency = body.currency || updatedTenant.currency || "CDF";
-
-        // Update or create subscription record
-        let alreadyActive = false;
-        if (transactionId) {
-          const existingSub = await prisma.subscription.findFirst({
-            where: { transactionId },
-          });
-
-          alreadyActive = existingSub?.paymentStatus === "ACTIVE";
-
-          if (existingSub) {
-            if (!alreadyActive) {
-              await prisma.subscription.update({
-                where: { id: existingSub.id },
-                data: {
-                  paymentStatus: "ACTIVE",
-                  paymentMethod,
-                  periodStart: now,
-                  periodEnd,
-                },
-              });
-            }
-          } else {
-            await prisma.subscription.create({
+        if (existingSub) {
+          if (!alreadyActive) {
+            await prisma.subscription.update({
+              where: { id: existingSub.id },
               data: {
-                tenantId,
-                plan,
-                amount: payAmount,
-                currency: payCurrency,
-                paymentMethod,
                 paymentStatus: "ACTIVE",
-                transactionId,
+                paymentMethod,
                 periodStart: now,
                 periodEnd,
               },
             });
           }
+        } else {
+          await prisma.subscription.create({
+            data: {
+              tenantId,
+              plan,
+              amount: payAmount,
+              currency: payCurrency,
+              paymentMethod,
+              paymentStatus: "ACTIVE",
+              transactionId,
+              periodStart: now,
+              periodEnd,
+            },
+          });
         }
 
         if (!alreadyActive) {
-          // Trigger Gamified Affiliate Conversion & Reward Calculation
           handlePaymentConversion(tenantId, payAmount, transactionId).catch((affErr) => {
             console.warn("[PawaPay Webhook] Affiliate conversion processing note:", affErr.message);
           });
 
-          // Send payment notification email to kuettusocial@gmail.com and CC info@kuettu.com
           const ownerEmail = updatedTenant.users?.find((u) => u.role === "OWNER")?.email || updatedTenant.users?.[0]?.email;
           sendPaymentNotificationEmail({
             tenantName: updatedTenant.name,
@@ -209,17 +227,15 @@ export async function POST(req: NextRequest) {
         currentStatus === "EXPIRED" ||
         currentStatus === "CANCELLED"
       ) {
-        if (transactionId) {
-          await prisma.subscription.updateMany({
-            where: {
-              tenantId,
-              transactionId,
-            },
-            data: {
-              paymentStatus: "PAST_DUE",
-            },
-          });
-        }
+        await prisma.subscription.updateMany({
+          where: {
+            tenantId,
+            transactionId,
+          },
+          data: {
+            paymentStatus: "PAST_DUE",
+          },
+        });
       }
     }
 

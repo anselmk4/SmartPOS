@@ -1,19 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { extractRequestToken, verifySessionToken } from "@/lib/security/jwt";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// GET: List all subscriptions and payment logs for a tenant
+// GET: List all subscriptions and payment logs for the authenticated tenant
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get("tenantId");
-
-    if (!tenantId) {
+    const token = extractRequestToken(req);
+    const session = verifySessionToken(token);
+    if (!session || !session.tenantId) {
       return NextResponse.json(
-        { success: false, error: "Identifiant tenantId requis" },
-        { status: 400 }
+        { success: false, error: "Non autorisé : session valide requise" },
+        { status: 401 }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const requestedTenantId = searchParams.get("tenantId");
+    const tenantId =
+      session.role === "SUPER_ADMIN" && requestedTenantId ? requestedTenantId : session.tenantId;
+
+    if (requestedTenantId && session.role !== "SUPER_ADMIN" && requestedTenantId !== session.tenantId) {
+      return NextResponse.json(
+        { success: false, error: "Accès refusé à cette organisation" },
+        { status: 403 }
       );
     }
 

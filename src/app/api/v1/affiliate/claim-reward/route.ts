@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { extractRequestToken, verifySessionToken } from "@/lib/security/jwt";
 import { applyFreeSubscriptionMonth } from "@/lib/services/affiliate-service";
 
 export const dynamic = "force-dynamic";
@@ -7,28 +8,39 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { affiliateId, tenantId, rewardId } = body;
+    const token = extractRequestToken(req);
+    const session = verifySessionToken(token);
 
-    let targetAffiliateId = affiliateId;
-
-    if (!targetAffiliateId && tenantId) {
-      const affiliate = await prisma.affiliate.findUnique({
-        where: { tenantId },
-      });
-      if (affiliate) {
-        targetAffiliateId = affiliate.id;
-      }
-    }
-
-    if (!targetAffiliateId) {
+    if (!session || !session.tenantId) {
       return NextResponse.json(
-        { success: false, error: "Identifiant affilié (affiliateId) manquant." },
-        { status: 400 }
+        { success: false, error: "Non autorisé : session valide requise" },
+        { status: 401 }
       );
     }
 
-    const result = await applyFreeSubscriptionMonth(targetAffiliateId, rewardId);
+    if (session.role !== "OWNER" && session.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { success: false, error: "Accès refusé : seul le Propriétaire peut réclamer une récompense" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { rewardId } = body;
+
+    // Strictly look up affiliate belonging to the authenticated tenant
+    const affiliate = await prisma.affiliate.findUnique({
+      where: { tenantId: session.tenantId },
+    });
+
+    if (!affiliate) {
+      return NextResponse.json(
+        { success: false, error: "Profil affilié introuvable pour votre organisation." },
+        { status: 404 }
+      );
+    }
+
+    const result = await applyFreeSubscriptionMonth(affiliate.id, rewardId);
 
     if (!result.success) {
       return NextResponse.json(

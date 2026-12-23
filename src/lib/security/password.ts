@@ -21,6 +21,13 @@ export function hashPinCode(pin: string): string {
 }
 
 /**
+ * Checks whether a stored PIN/password is already hashed with PBKDF2.
+ */
+export function isHashedPin(storedHashOrPlain: string | null | undefined): boolean {
+  return Boolean(storedHashOrPlain && String(storedHashOrPlain).trim().startsWith("pbkdf2:"));
+}
+
+/**
  * Verifies a PIN code against a stored hash (or plain text fallback for backward-compatibility).
  */
 export function verifyPinCode(pin: string, storedHashOrPlain: string | null | undefined): boolean {
@@ -35,19 +42,28 @@ export function verifyPinCode(pin: string, storedHashOrPlain: string | null | un
     if (parts.length !== 4) return false;
 
     const iterations = parseInt(parts[1], 10);
+    if (isNaN(iterations) || iterations < 10000 || iterations > 500000) return false;
+
     const salt = parts[2];
     const expectedHash = parts[3];
+    if (!salt || !expectedHash || expectedHash.length !== KEY_LEN * 2 || !/^[0-9a-f]+$/i.test(expectedHash)) {
+      return false;
+    }
 
     const actualKey = crypto.pbkdf2Sync(cleanPin, salt, iterations, KEY_LEN, DIGEST);
     const actualHash = actualKey.toString("hex");
 
+    const actualBuf = Buffer.from(actualHash, "hex");
+    const expectedBuf = Buffer.from(expectedHash, "hex");
+    if (actualBuf.length !== expectedBuf.length) return false;
+
     // Timing-safe comparison to prevent side-channel timing attacks
-    return crypto.timingSafeEqual(
-      Buffer.from(actualHash, "hex"),
-      Buffer.from(expectedHash, "hex")
-    );
+    return crypto.timingSafeEqual(actualBuf, expectedBuf);
   }
 
-  // Backward compatibility fallback for pre-existing plain text PINs
-  return cleanPin === cleanStored;
+  // Backward compatibility fallback for pre-existing plain text PINs (timing-safe)
+  const inputBuf = Buffer.from(cleanPin, "utf8");
+  const storedBuf = Buffer.from(cleanStored, "utf8");
+  if (inputBuf.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(inputBuf, storedBuf);
 }

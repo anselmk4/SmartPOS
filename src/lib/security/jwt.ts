@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { NextRequest } from "next/server";
 
 /**
  * Known legacy and development signing secrets for smooth token rotation
@@ -85,10 +86,76 @@ export function createRefreshToken(payload: SessionPayload): string {
  * Verifies a Mobile Refresh Token specifically
  */
 export function verifyRefreshToken(token: string): SessionPayload | null {
-  const payload = verifySessionToken(token);
+  const payload = verifyRawToken(token);
   if (!payload) return null;
-  if (payload.tokenType && payload.tokenType !== "refresh") return null;
+  if (payload.tokenType !== "refresh") return null;
   return payload;
+}
+
+/**
+ * Extracts a bearer or session cookie token from a NextRequest.
+ */
+export function extractRequestToken(req: NextRequest): string {
+  const authHeader = req.headers.get("authorization") || "";
+  if (authHeader.startsWith("Bearer ")) {
+    const bearer = authHeader.substring(7).trim();
+    if (bearer) return bearer;
+  }
+  return req.cookies.get("kuettu_session_token")?.value || "";
+}
+
+/**
+ * Signs a short-lived anti-bot math captcha token using HMAC-SHA256.
+ */
+export function signCaptchaToken(expected: number, ttlSeconds = 600): string {
+  const secret = getPrimaryJwtSecret();
+  const payload = {
+    expected: Number(expected),
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto
+    .createHmac("sha256", secret)
+    .update(`captcha.${encodedPayload}`)
+    .digest("base64url");
+  return `${encodedPayload}.${signature}`;
+}
+
+/**
+ * Verifies a server-signed anti-bot captcha token and user answer.
+ */
+export function verifyCaptchaToken(token: string, answer: string | number | undefined | null): boolean {
+  try {
+    if (!token || typeof token !== "string" || answer === undefined || answer === null) {
+      return false;
+    }
+    const parts = token.split(".");
+    if (parts.length !== 2) return false;
+    const [encodedPayload, signature] = parts;
+
+    const secret = getPrimaryJwtSecret();
+    const expectedSig = crypto
+      .createHmac("sha256", secret)
+      .update(`captcha.${encodedPayload}`)
+      .digest("base64url");
+
+    const sigBuf = Buffer.from(signature);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return false;
+    }
+
+    const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
+    const now = Math.floor(Date.now() / 1000);
+    if (typeof payload.expected !== "number" || typeof payload.exp !== "number" || now > payload.exp) {
+      return false;
+    }
+
+    const userAns = parseInt(String(answer).trim(), 10);
+    return !isNaN(userAns) && userAns === payload.expected;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -128,10 +195,9 @@ function verifyTokenWithSecret(token: string, secret: string): SessionPayload | 
 }
 
 /**
- * Verifies a signed JWT session token and returns the payload, or null if invalid/expired.
- * Uses timing-safe cryptographic comparison with primary secret and fallback rotation.
+ * Verifies any signed JWT without restricting tokenType (internal helper).
  */
-export function verifySessionToken(token: string): SessionPayload | null {
+function verifyRawToken(token: string): SessionPayload | null {
   if (!token || typeof token !== "string") return null;
 
   // 1. Try primary secret first
@@ -148,4 +214,15 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 
   return null;
+}
+
+/**
+ * Verifies a signed JWT session/access token and returns the payload, or null if invalid/expired.
+ * Rejects refresh tokens to prevent token-type confusion.
+ */
+export function verifySessionToken(token: string): SessionPayload | null {
+  const payload = verifyRawToken(token);
+  if (!payload) return null;
+  if (payload.tokenType === "refresh") return null;
+  return payload;
 }

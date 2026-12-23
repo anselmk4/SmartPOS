@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit, resetRateLimit } from "@/lib/security/rate-limiter";
+import { checkRateLimit, resetRateLimit, getClientIp } from "@/lib/security/rate-limiter";
 import { createSessionToken } from "@/lib/security/jwt";
-import { verifyPinCode } from "@/lib/security/password";
+import { verifyPinCode, hashPinCode, isHashedPin } from "@/lib/security/password";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+    const ip = getClientIp(req);
     const body = await req.json();
     const { identifier, pinCode, tenantId: targetTenantId, userId: targetUserId } = body;
 
@@ -219,6 +219,16 @@ export async function POST(req: NextRequest) {
         orderBy: { createdAt: "desc" },
       }),
     ]);
+
+    // Transparently migrate legacy plaintext PIN to PBKDF2 on successful login
+    if (!isHashedPin(user.pinCode)) {
+      prisma.user
+        .update({
+          where: { id: user.id },
+          data: { pinCode: hashPinCode(cleanPin) },
+        })
+        .catch(() => {});
+    }
 
     // Reset rate limiter on success
     resetRateLimit(rateLimitKey);

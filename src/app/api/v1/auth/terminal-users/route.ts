@@ -1,24 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/security/rate-limiter";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limiter";
+import { extractRequestToken, verifySessionToken } from "@/lib/security/jwt";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+    const ip = getClientIp(req);
     const { searchParams } = new URL(req.url);
     const tenantId = searchParams.get("tenantId");
 
-    if (!tenantId) {
+    const token = extractRequestToken(req);
+    const session = verifySessionToken(token);
+
+    if (!session || !session.tenantId) {
       return NextResponse.json(
-        { success: false, error: "tenantId est requis" },
-        { status: 400 }
+        { success: false, error: "Authentification requise" },
+        { status: 401 }
       );
     }
 
-    const rateLimit = checkRateLimit(`terminal-users:${ip}:${tenantId}`, {
+    const effectiveTenantId =
+      session.role === "SUPER_ADMIN" && tenantId ? tenantId : session.tenantId;
+
+    if (tenantId && session.role !== "SUPER_ADMIN" && tenantId !== session.tenantId) {
+      return NextResponse.json(
+        { success: false, error: "Accès refusé à cette boutique" },
+        { status: 403 }
+      );
+    }
+
+    const rateLimit = checkRateLimit(`terminal-users:${ip}:${effectiveTenantId}`, {
       limit: 60,
       windowMs: 60 * 1000,
     });
@@ -31,7 +45,7 @@ export async function GET(req: NextRequest) {
     }
 
     const tenant = await prisma.tenant.findUnique({
-      where: { id: tenantId },
+      where: { id: effectiveTenantId },
       include: {
         users: {
           where: { isActive: true },
@@ -41,7 +55,6 @@ export async function GET(req: NextRequest) {
             name: true,
             phone: true,
             email: true,
-            pinCode: true,
             role: true,
             isActive: true,
             createdAt: true,

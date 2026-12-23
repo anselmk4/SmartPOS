@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { verifySuperAdmin, unauthorizedAdminResponse, validateAdminPassword } from "@/lib/admin/admin-guard";
 import { sendManualActivationSms } from "@/lib/services/sms-service";
 import { sendManualActivationEmail } from "@/lib/services/email-service";
+import { hashPinCode, isHashedPin } from "@/lib/security/password";
 import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -172,6 +173,9 @@ export async function POST(req: NextRequest) {
     const storeId = crypto.randomUUID();
     const userId = crypto.randomUUID();
 
+    const rawPin = pinCode ? String(pinCode).trim() : "1234";
+    const hashedPin = isHashedPin(rawPin) ? rawPin : hashPinCode(rawPin);
+
     // Create in database inside a transaction
     const [tenant, store, user] = await prisma.$transaction([
       prisma.tenant.create({
@@ -208,9 +212,20 @@ export async function POST(req: NextRequest) {
           name: ownerName?.trim() || cleanName,
           phone: phone?.trim() || null,
           email: email?.trim() || null,
-          pinCode: pinCode?.trim() || "1234",
+          pinCode: hashedPin,
           role: "OWNER",
           isActive: true,
+        },
+        select: {
+          id: true,
+          tenantId: true,
+          name: true,
+          phone: true,
+          email: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
         },
       }),
     ]);
@@ -479,7 +494,8 @@ export async function DELETE(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
-    const passwordToCheck = searchParams.get("adminPassword") || req.headers.get("x-admin-password");
+    const body = await req.json().catch(() => ({}));
+    const passwordToCheck = req.headers.get("x-admin-password") || body?.adminPassword;
 
     if (!passwordToCheck || !validateAdminPassword(passwordToCheck)) {
       return NextResponse.json(

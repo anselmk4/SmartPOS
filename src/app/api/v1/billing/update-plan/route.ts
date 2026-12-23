@@ -49,6 +49,16 @@ export async function POST(req: NextRequest) {
           { status: 403 }
         );
       }
+
+      if (plan !== "FREE") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Activation de forfait payant réservée au paiement vérifié PawaPay ou au Super Administrateur.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const now = new Date();

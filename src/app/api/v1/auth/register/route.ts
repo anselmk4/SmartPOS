@@ -4,7 +4,8 @@ import type { SubscriptionPlan } from "@/lib/shared/types";
 import { hashPinCode } from "@/lib/security/password";
 import { triggerRegistrationOtp } from "@/lib/services/otp-service";
 import { getSystemVerificationConfig } from "@/lib/services/system-settings";
-import { createSessionToken } from "@/lib/security/jwt";
+import { createSessionToken, verifyCaptchaToken } from "@/lib/security/jwt";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limiter";
 import { linkReferralSignup, getOrCreateAffiliate } from "@/lib/services/affiliate-service";
 import crypto from "crypto";
 
@@ -13,12 +14,23 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`register:${ip}`, {
+      limit: 5,
+      windowMs: 15 * 60 * 1000,
+      blockDurationMs: 30 * 60 * 1000,
+    });
+
+    if (!rate.success) {
+      return NextResponse.json(
+        { success: false, error: rate.message || "Trop de tentatives d'inscription. Réessayez plus tard." },
+        { status: 429 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const body = await req.json();
     const {
-      tenantId,
-      storeId,
-      userId,
       storeName,
       ownerName,
       phone,
@@ -47,22 +59,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Anti-Bot Captcha Token validation (if token supplied)
-    if (captchaToken && captchaAnswer !== undefined) {
-      try {
-        const decoded = JSON.parse(Buffer.from(captchaToken, "base64").toString("utf-8"));
-        if (decoded && typeof decoded.expected === "number") {
-          const userAns = parseInt(String(captchaAnswer).trim(), 10);
-          if (isNaN(userAns) || userAns !== decoded.expected) {
-            return NextResponse.json(
-              { success: false, error: "Le calcul de sécurité anti-robot est incorrect." },
-              { status: 400 }
-            );
-          }
-        }
-      } catch (err) {
-        console.warn("[Register API] Captcha token decode warning:", err);
-      }
+    // 2. Mandatory server-signed Anti-Bot Captcha validation
+    if (!captchaToken || captchaAnswer === undefined || !verifyCaptchaToken(captchaToken, captchaAnswer)) {
+      return NextResponse.json(
+        { success: false, error: "La vérification anti-robot est manquante, expirée ou incorrecte." },
+        { status: 400 }
+      );
     }
 
     if (!storeName || !ownerName || !phone) {
@@ -104,112 +106,124 @@ export async function POST(req: NextRequest) {
     const config = await getSystemVerificationConfig();
     const requiresVerification = config.verificationMethod !== "DISABLED";
 
-    const targetTenantId = (existingUser?.tenantId || tenantId) || crypto.randomUUID();
-    
-    // Ensure we do not create duplicate stores if the tenant already has an existing store
-    const existingStore = await prisma.store.findFirst({
-      where: { tenantId: targetTenantId },
-      orderBy: { createdAt: "asc" },
-    });
-    const targetStoreId = existingStore?.id || storeId || crypto.randomUUID();
-    const targetUserId = (existingUser?.id || userId) || crypto.randomUUID();
+    // NEVER trust client-supplied tenantId/storeId/userId.
+    // Reuse IDs ONLY when updating an existing inactive account matched by phone/email.
+    const isExistingInactive = Boolean(existingUser && !existingUser.isActive);
+    const targetTenantId = isExistingInactive ? existingUser!.tenantId : crypto.randomUUID();
 
-    // 1. Create or upsert Tenant (Always starts with FREE plan until paid subscription is processed)
+    const existingStore = isExistingInactive
+      ? await prisma.store.findFirst({
+          where: { tenantId: targetTenantId },
+          orderBy: { createdAt: "asc" },
+        })
+      : null;
+    const targetStoreId = existingStore?.id || crypto.randomUUID();
+    const targetUserId = isExistingInactive ? existingUser!.id : crypto.randomUUID();
+
+    // 1. Create or update Tenant (Always starts with FREE plan until paid subscription is processed)
     const cleanSlug = `${storeName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${Date.now().toString(36)}`;
     const cleanBusinessType = businessType ? String(businessType).trim() : undefined;
 
-    const tenant = await prisma.tenant.upsert({
-      where: { id: targetTenantId },
-      update: {
-        name: storeName.trim(),
-        phone: cleanPhone,
-        businessType: cleanBusinessType,
-        countryCode,
-        currency,
-        plan: "FREE",
-        planStatus: requiresVerification ? "TRIAL" : "ACTIVE",
-        planExpiresAt: periodEnd,
-        isActive: !requiresVerification,
-        updatedAt: now,
-      },
-      create: {
-        id: targetTenantId,
-        name: storeName.trim(),
-        slug: cleanSlug,
-        phone: cleanPhone,
-        businessType: cleanBusinessType,
-        countryCode,
-        currency,
-        plan: "FREE",
-        planStatus: requiresVerification ? "TRIAL" : "ACTIVE",
-        planExpiresAt: periodEnd,
-        isActive: !requiresVerification,
-        createdAt: now,
-        updatedAt: now,
-      },
-    });
+    const tenant = isExistingInactive
+      ? await prisma.tenant.update({
+          where: { id: targetTenantId },
+          data: {
+            name: storeName.trim(),
+            phone: cleanPhone,
+            businessType: cleanBusinessType,
+            countryCode,
+            currency,
+            plan: "FREE",
+            planStatus: requiresVerification ? "TRIAL" : "ACTIVE",
+            planExpiresAt: periodEnd,
+            isActive: !requiresVerification,
+            updatedAt: now,
+          },
+        })
+      : await prisma.tenant.create({
+          data: {
+            id: targetTenantId,
+            name: storeName.trim(),
+            slug: cleanSlug,
+            phone: cleanPhone,
+            businessType: cleanBusinessType,
+            countryCode,
+            currency,
+            plan: "FREE",
+            planStatus: requiresVerification ? "TRIAL" : "ACTIVE",
+            planExpiresAt: periodEnd,
+            isActive: !requiresVerification,
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
 
-    // 2. Create or upsert Store
-    const store = await prisma.store.upsert({
-      where: { id: targetStoreId },
-      update: {
-        name: storeName.trim(),
-        businessType: cleanBusinessType,
-        currency,
-        phone: cleanPhone,
-        address: address ? address.trim() : undefined,
-        ownerName: ownerName.trim(),
-        updatedAt: now,
-      },
-      create: {
-        id: targetStoreId,
-        tenantId: tenant.id,
-        name: storeName.trim(),
-        businessType: cleanBusinessType,
-        currency,
-        phone: cleanPhone,
-        address: address ? address.trim() : undefined,
-        ownerName: ownerName.trim(),
-        createdAt: now,
-        updatedAt: now,
-      },
-    });
+    // 2. Create or update Store
+    const store = existingStore
+      ? await prisma.store.update({
+          where: { id: targetStoreId },
+          data: {
+            name: storeName.trim(),
+            businessType: cleanBusinessType,
+            currency,
+            phone: cleanPhone,
+            address: address ? address.trim() : undefined,
+            ownerName: ownerName.trim(),
+            updatedAt: now,
+          },
+        })
+      : await prisma.store.create({
+          data: {
+            id: targetStoreId,
+            tenantId: tenant.id,
+            name: storeName.trim(),
+            businessType: cleanBusinessType,
+            currency,
+            phone: cleanPhone,
+            address: address ? address.trim() : undefined,
+            ownerName: ownerName.trim(),
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
 
-    // 3. Create or upsert Owner User with hashed PIN
+    // 3. Create or update Owner User with hashed PIN
     const hashedPin = pinCode ? hashPinCode(pinCode.trim()) : hashPinCode("1234");
-    const user = await prisma.user.upsert({
-      where: { id: targetUserId },
-      update: {
-        name: ownerName.trim(),
-        phone: cleanPhone,
-        email: cleanEmail,
-        pinCode: hashedPin,
-        role: "OWNER",
-        isActive: !requiresVerification,
-        updatedAt: now,
-      },
-      create: {
-        id: targetUserId,
-        tenantId: tenant.id,
-        name: ownerName.trim(),
-        phone: cleanPhone,
-        email: cleanEmail,
-        pinCode: hashedPin,
-        role: "OWNER",
-        isActive: !requiresVerification,
-        createdAt: now,
-        updatedAt: now,
-      },
-    });
+    const user = isExistingInactive
+      ? await prisma.user.update({
+          where: { id: targetUserId },
+          data: {
+            name: ownerName.trim(),
+            phone: cleanPhone,
+            email: cleanEmail,
+            pinCode: hashedPin,
+            role: "OWNER",
+            isActive: !requiresVerification,
+            updatedAt: now,
+          },
+        })
+      : await prisma.user.create({
+          data: {
+            id: targetUserId,
+            tenantId: tenant.id,
+            name: ownerName.trim(),
+            phone: cleanPhone,
+            email: cleanEmail,
+            pinCode: hashedPin,
+            role: "OWNER",
+            isActive: !requiresVerification,
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
 
     // 4. Link to Referrer Affiliate if referral code was provided
     if (incomingRefCode) {
-      const clientIp = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "127.0.0.1";
       await linkReferralSignup({
         referralCode: String(incomingRefCode).trim(),
         referredTenantId: tenant.id,
         referredUserId: user.id,
-        signupIp: clientIp,
+        signupIp: ip,
         deviceFingerprint: deviceFingerprint ? String(deviceFingerprint) : undefined,
         phone: cleanPhone,
         email: cleanEmail || undefined,
@@ -244,7 +258,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({
+    const safeUser = {
+      id: user.id,
+      tenantId: user.tenantId,
+      name: user.name,
+      phone: user.phone,
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+
+    const response = NextResponse.json({
       success: true,
       requiresVerification,
       verificationMethod: config.verificationMethod,
@@ -252,11 +278,23 @@ export async function POST(req: NextRequest) {
       token,
       tenant,
       store,
-      user,
+      user: safeUser,
       message: requiresVerification
         ? `Code de confirmation envoyé par ${config.verificationMethod === "EMAIL" ? "e-mail" : "SMS"}.`
         : `Boutique "${storeName}" créée avec succès !`,
     });
+
+    if (token) {
+      response.cookies.set("kuettu_session_token", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 30 * 24 * 60 * 60,
+        path: "/",
+      });
+    }
+
+    return response;
   } catch (error: any) {
     console.error("[Auth Register API Error]:", error);
     return NextResponse.json(

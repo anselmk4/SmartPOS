@@ -6,10 +6,20 @@ import { sendVerificationEmail, sendDeleteStoreOtpEmail } from "./email-service"
 import { createSessionToken } from "@/lib/security/jwt";
 
 /**
- * Hashes an OTP code with SHA-256 for secure database storage
+ * Hashes an OTP code with HMAC-SHA256 using server secret for secure database storage
  */
 export function hashOtpCode(code: string): string {
-  return crypto.createHash("sha256").update(code.trim()).digest("hex");
+  const secret = process.env.JWT_SECRET || process.env.NEXTAUTH_SECRET || "otp-dev-secret";
+  return crypto.createHmac("sha256", secret).update(code.trim()).digest("hex");
+}
+
+function timingSafeHexEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -211,7 +221,7 @@ export async function verifyRegistrationOtp(
   });
 
   if (record) {
-    const isExactMatch = record.codeHash === hashedEntered;
+    const isExactMatch = timingSafeHexEqual(record.codeHash, hashedEntered);
     if (isExactMatch || isMasterSimulationCode) {
       targetTenantId = record.tenantId;
       targetUserId = record.userId;
@@ -338,7 +348,7 @@ export async function triggerDeleteStoreOtp(params: {
     return {
       success: emailResult.success,
       identifier: cleanEmail,
-      simulatedCode: emailResult.simulatedCode,
+      simulatedCode: process.env.NODE_ENV !== "production" ? emailResult.simulatedCode : undefined,
       error: emailResult.error,
     };
   } catch (err: any) {
@@ -365,7 +375,10 @@ export async function verifyDeleteStoreOtp(params: {
     const now = new Date();
 
     const config = await getSystemVerificationConfig();
-    const isMasterCode = config.isSimulationMode && params.otpCode.trim() === "123456";
+    const isMasterCode =
+      process.env.NODE_ENV !== "production" &&
+      config.isSimulationMode &&
+      params.otpCode.trim() === "123456";
 
     const record = await prisma.otpVerification.findFirst({
       where: {
@@ -382,7 +395,7 @@ export async function verifyDeleteStoreOtp(params: {
         return { success: false, error: "Code OTP invalide ou expiré." };
       }
     } else {
-      const isMatch = record.codeHash === hashedCode;
+      const isMatch = timingSafeHexEqual(record.codeHash, hashedCode);
       if (!isMatch && !isMasterCode) {
         return { success: false, error: "Code OTP incorrect." };
       }

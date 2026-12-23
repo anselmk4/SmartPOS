@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifySessionToken } from "@/lib/security/jwt";
+import { extractRequestToken, verifySessionToken } from "@/lib/security/jwt";
 import {
   getAffiliateDashboardData,
   getOrCreateAffiliate,
@@ -12,44 +12,19 @@ export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const authHeader = req.headers.get("authorization") || "";
-    const bearerToken = authHeader.replace(/^Bearer\s+/i, "");
-    const cookieToken = req.cookies.get("kuettu_session_token")?.value;
-    const token = bearerToken || cookieToken || "";
+    const token = extractRequestToken(req);
+    const session = verifySessionToken(token);
 
-    let tenantId = searchParams.get("tenantId") || "";
-    let userId = searchParams.get("userId") || undefined;
-
-    if (token) {
-      const decoded = verifySessionToken(token);
-      if (decoded && decoded.tenantId) {
-        tenantId = decoded.tenantId;
-        userId = decoded.userId;
-      }
+    if (!session || !session.tenantId) {
+      return NextResponse.json(
+        { success: false, error: "Non autorisé : session valide requise" },
+        { status: 401 }
+      );
     }
 
-    if (!tenantId) {
-      try {
-        // Look up first available tenant if in development or single-tenant local session
-        const fallbackTenant = await prisma.tenant.findFirst({
-          orderBy: { createdAt: "desc" },
-        });
-        if (fallbackTenant) {
-          tenantId = fallbackTenant.id;
-        }
-      } catch (dbErr: any) {
-        console.warn("[Affiliate API] Tenant findFirst fallback:", dbErr.message);
-      }
-
-      if (!tenantId) {
-        tenantId = "globalpos-default-tenant";
-      }
-    }
-
-    const host = req.headers.get("host") || "globalpos.africa";
-    const protocol = req.headers.get("x-forwarded-proto") || "https";
-    const baseUrl = `${protocol}://${host}`;
+    const tenantId = session.tenantId;
+    const userId = session.userId;
+    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://globalpos.africa").replace(/\/+$/, "");
 
     const data = await getAffiliateDashboardData(tenantId, userId, baseUrl);
 
@@ -68,17 +43,27 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { tenantId, payoutPhone, payoutPaymentMethod } = body;
+    const token = extractRequestToken(req);
+    const session = verifySessionToken(token);
 
-    if (!tenantId) {
+    if (!session || !session.tenantId) {
       return NextResponse.json(
-        { success: false, error: "Identifiant de commerce (tenantId) requis" },
-        { status: 400 }
+        { success: false, error: "Non autorisé : session valide requise" },
+        { status: 401 }
       );
     }
 
-    const affiliate = await getOrCreateAffiliate(tenantId);
+    if (session.role !== "OWNER" && session.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { success: false, error: "Accès refusé : seul le Propriétaire peut modifier les coordonnées de paiement" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const { payoutPhone, payoutPaymentMethod } = body;
+
+    const affiliate = await getOrCreateAffiliate(session.tenantId);
 
     const updated = await prisma.affiliate.update({
       where: { id: affiliate.id },
